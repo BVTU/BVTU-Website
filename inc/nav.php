@@ -189,7 +189,7 @@ function bvtuNavSections(): array {
                 ['label' => 'Experience credit', 'url' => 'ttoc-experience.php',
                  'desc'  => 'How your days count toward the salary grid and seniority'],
                 ['label' => 'Sick leave', 'url' => 'ttoc-sick-leave.php',
-                 'desc'  => 'Your five days, and what changes on day 21'],
+                 'desc'  => 'Your five days, how to take one, and day 21'],
                 ['label' => 'Benefits &amp; release time', 'url' => 'ttoc-benefits.php',
                  'desc'  => 'Health and dental, district committees, union release'],
             ],

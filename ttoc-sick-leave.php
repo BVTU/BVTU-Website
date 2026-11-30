@@ -2,7 +2,7 @@
 require_once __DIR__ . '/inc/ttoc-page.php';
 ttocPageStart('Sick Leave',
     'Sick leave for TTOCs in SD54 — the five paid and three unpaid Employment Standards Act days, and the separate collective agreement entitlement on day 21.',
-    'Your five sick days, and what changes on day 21 of an assignment.');
+    'Your five sick days, how to take one, and what changes on day 21.');
 ?>
 
       <!-- ── Sick Leave ─────────────────────────────────────────── -->
@@ -36,6 +36,15 @@ ttocPageStart('Sick Leave',
           <li><strong>Eligible after 90 days of employment</strong> — calendar days since you were hired onto the TTOC list, not days worked. BVTU reads the Act this way.</li>
           <li><strong>Full 5 days every calendar year.</strong> Not prorated if you're hired mid-year; unused days don't carry over. A fresh 5 on January 1.</li>
         </ul>
+      </div>
+
+      <div class="ttoc-section">
+        <div class="ttoc-section-head">How to take a sick day</div>
+        <ol class="ttoc-steps">
+          <li><strong>Cancel the call-out.</strong> If Atrieve won't let you because it's too close to the start time, text the school's admin that you're sick and can't come in. They will cancel it.</li>
+          <li><strong>Email payroll</strong> that you're taking an ESA sick day. Send it to the payroll contact named at the bottom of your pay stub — currently Dion Brook, <a href="mailto:dion.brook@sd54.bc.ca">dion.brook@sd54.bc.ca</a>, 250-877-6825. Just say you're sick; no details.</li>
+        </ol>
+        <blockquote class="ttoc-email">I was booked on <em>[date]</em> to work at <em>[school]</em> for <em>[teacher]</em>, but I am sick and I am taking an ESA sick day. I have contacted the admin to let them know I can't come in.</blockquote>
       </div>
 
 <?php /* s.49.1(3) average day's pay = amount paid or payable for work done
