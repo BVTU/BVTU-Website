@@ -41,7 +41,7 @@ ttocPageStart('Sick Leave',
       <div class="ttoc-section">
         <div class="ttoc-section-head">How to take a sick day</div>
         <ol class="ttoc-steps">
-          <li><strong>Cancel the call-out.</strong> If Atrieve won't let you because it's too close to the start time, text the school's admin that you're sick and can't come in. They will cancel it.</li>
+          <li><strong>Cancel the call-out.</strong> With less than 24 hours to go, Atrieve won't let you, so text the school's admin that you're sick and can't come in. They will cancel it.</li>
           <li><strong>Email payroll</strong> that you're taking an ESA sick day. Send it to the payroll contact named at the bottom of your pay stub — currently Dion Brook, <a href="mailto:dion.brook@sd54.bc.ca">dion.brook@sd54.bc.ca</a>, 250-877-6825. Just say you're sick; no details.</li>
         </ol>
         <blockquote class="ttoc-email">I was booked on <em>[date]</em> to work at <em>[school]</em> for <em>[teacher]</em>, but I am sick and I am taking an ESA sick day. I have contacted the admin to let them know I can't come in.</blockquote>
