@@ -69,9 +69,8 @@ ttocPageStart('Sick Leave',
         </div>
 
         <ul>
-          <li>Sick on a booked two-block day or a full day, you're paid 0.9 of a day either way.</li>
+          <li>So in this example, each sick day pays 0.9 of a day, whether you were booked for two blocks or a full day.</li>
           <li>Any part-day call-out (two blocks, a 0.4 or a 0.6) counts as a whole day, so part days in those 30 days pull your sick pay below a full day's rate.</li>
-          <li>Paid statutory holidays in the 30 days count as days worked. Overtime doesn't count.</li>
         </ul>
       </div>
 
