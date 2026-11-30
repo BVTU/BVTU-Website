@@ -58,11 +58,11 @@ ttocPageStart('Sick Leave',
           </span>
         </div>
 
-        <div class="sick-formula example" role="math" aria-label="Example: 8 full days and 2 two-block days. 8 plus 0.5 plus 0.5 days' pay, divided by 10 days, equals 0.9 of a day's pay">
+        <div class="sick-formula example" role="math" aria-label="Example: 8 full days and 2 two-block days. Earnings of 8 plus 0.5 plus 0.5, or 9 days' pay, divided by 10 days worked, equals 0.9 of a day's pay">
           <span class="sf-caption">Example: 8 full days + 2 two-block days</span>
           <span class="sf-frac">
-            <span class="sf-num">8 + 0.5 + 0.5 days' pay</span>
-            <span class="sf-den">10 days</span>
+            <span class="sf-num"><span class="sf-tag">Earnings</span> 8 + 0.5 + 0.5 = 9 days' pay</span>
+            <span class="sf-den"><span class="sf-tag">Days worked</span> 8 + 2 = 10 days</span>
           </span>
           <span class="sf-op">=</span>
           <span class="sf-result">0.9 of a day's pay</span>

@@ -221,3 +221,13 @@
   letter-spacing: .06em;
   color: var(--gray-500);
 }
+.sick-formula .sf-tag {
+  display: block;
+  font-family: var(--font);
+  font-size: .7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--gray-500);
+}
+.sick-formula .sf-den .sf-tag { margin-bottom: .1rem; }
