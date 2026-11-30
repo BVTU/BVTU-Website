@@ -188,3 +188,36 @@
 .page-hero .breadcrumb { font-size: .85rem; margin-bottom: .6rem; color: rgba(255,255,255,.7); }
 .page-hero .breadcrumb a { color: rgba(255,255,255,.85); }
 .page-hero .breadcrumb span { margin: 0 .35rem; }
+
+/* ── Sick pay formula (ttoc-sick-leave.php) ──────────────────── */
+.sick-formula {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .75rem 1rem;
+  background: var(--off-white);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem 1rem;
+  margin: 1rem 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.05rem;
+  text-align: center;
+}
+.sick-formula .sf-lhs { font-style: italic; color: var(--primary); font-weight: 700; }
+.sick-formula .sf-op  { font-size: 1.4rem; color: var(--gray-600); }
+.sick-formula .sf-frac { display: inline-flex; flex-direction: column; align-items: stretch; }
+.sick-formula .sf-num { padding: 0 .5rem .35rem; border-bottom: 2px solid currentColor; }
+.sick-formula .sf-den { padding: .35rem .5rem 0; }
+.sick-formula .sf-result { font-weight: 700; color: var(--primary); }
+.sick-formula.example { background: transparent; border-style: dashed; font-size: 1rem; }
+.sick-formula .sf-caption {
+  flex-basis: 100%;
+  font-family: var(--font);
+  font-size: .8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--gray-500);
+}

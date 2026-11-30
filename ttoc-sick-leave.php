@@ -44,17 +44,33 @@ ttocPageStart('Sick Leave',
            or wages earned in that window (paid stats, vacation and ESA sick
            days count). gov.bc.ca guidance: not based on the hours scheduled
            on the sick day, and there are no partial sick days, so a booked
-           half day called in sick still gets the full average. Half-day
-           call-outs count as a whole day in the divisor, which is what pulls
-           a TTOC's average below a full day's rate. */ ?>
+           part day (two blocks, 0.4, 0.6) called in sick still gets the full
+           average. Part-day call-outs count as a whole day in the divisor,
+           which is what pulls a TTOC's average below a full day's rate. */ ?>
       <div class="ttoc-section">
         <div class="ttoc-section-head">How the ESA days are paid</div>
-        <div class="milestone">
-          <strong>Earnings in the 30 days before you're sick ÷ days you worked in those 30 days</strong>
+        <div class="sick-formula" role="math" aria-label="Average day's pay equals earnings in the 30 days before you're sick, divided by days you worked in those 30 days">
+          <span class="sf-lhs">Average day's pay</span>
+          <span class="sf-op">=</span>
+          <span class="sf-frac">
+            <span class="sf-num">Earnings in the 30 days before you're sick</span>
+            <span class="sf-den">Days you worked in those 30 days</span>
+          </span>
         </div>
+
+        <div class="sick-formula example" role="math" aria-label="Example: 8 full days and 2 two-block days. 8 plus 0.5 plus 0.5 days' pay, divided by 10 days, equals 0.9 of a day's pay">
+          <span class="sf-caption">Example: 8 full days + 2 two-block days</span>
+          <span class="sf-frac">
+            <span class="sf-num">8 + 0.5 + 0.5 days' pay</span>
+            <span class="sf-den">10 days</span>
+          </span>
+          <span class="sf-op">=</span>
+          <span class="sf-result">0.9 of a day's pay</span>
+        </div>
+
         <ul>
-          <li>A half-day call-out counts as a whole day, so half days in those 30 days pull your sick pay below a full day's rate.</li>
-          <li>A booked half day you call in sick for is paid the full average, not half.</li>
+          <li>Sick on a booked two-block day or a full day, you're paid 0.9 of a day either way.</li>
+          <li>Any part-day call-out (two blocks, a 0.4 or a 0.6) counts as a whole day, so part days in those 30 days pull your sick pay below a full day's rate.</li>
           <li>Paid statutory holidays in the 30 days count as days worked. Overtime doesn't count.</li>
         </ul>
       </div>
@@ -63,10 +79,6 @@ ttocPageStart('Sick Leave',
 
         <div class="milestone">
           <strong>Day 21 is different.</strong> Once you have been in the same assignment for <strong>21 consecutive days</strong>, Clause G.22 of the collective agreement gives you the same sick leave as a continuing teacher. That is a separate entitlement, not part of the 5 ESA days.
-        </div>
-
-        <div class="info-box" style="font-size:.9rem;margin-top:.5rem;">
-          A provincial grievance is currently active regarding TTOC sick leave when illness prevents accepting work (as opposed to cancelling a booked assignment). Contact the BVTU president for the latest status.
         </div>
       </div>
 
