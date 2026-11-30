@@ -32,7 +32,7 @@ ttocPageStart('Sick Leave',
       <div class="ttoc-section">
         <div class="ttoc-section-head">The 5 ESA days</div>
         <ul>
-          <li><strong>The day must already be booked.</strong> You call in sick for a TTOC assignment you have accepted, before it starts.</li>
+          <li><strong>For a call-out you can't work because you're sick</strong> — one you had accepted, or one you decline as Illness in Atrieve.</li>
           <li><strong>Eligible after 90 days of employment</strong> — calendar days since you were hired onto the TTOC list, not days worked. BVTU reads the Act this way.</li>
           <li><strong>Full 5 days every calendar year.</strong> Not prorated if you're hired mid-year; unused days don't carry over. A fresh 5 on January 1.</li>
         </ul>
@@ -40,11 +40,18 @@ ttocPageStart('Sick Leave',
 
       <div class="ttoc-section">
         <div class="ttoc-section-head">How to take a sick day</div>
+        <p class="ttoc-case">You had already accepted the call-out:</p>
         <ol class="ttoc-steps">
-          <li><strong>Cancel the call-out.</strong> With less than 24 hours to go, Atrieve won't let you, so text the school's admin that you're sick and can't come in. They will cancel it.</li>
-          <li><strong>Email payroll</strong> that you're taking an ESA sick day. Send it to the payroll contact named at the bottom of your pay stub — currently Dion Brook, <a href="mailto:dion.brook@sd54.bc.ca">dion.brook@sd54.bc.ca</a>, 250-877-6825. Just say you're sick; no details.</li>
+          <li><strong>Cancel it.</strong> With less than 24 hours to go, Atrieve won't let you, so text the school's admin that you're sick and can't come in. They will cancel it.</li>
+          <li><strong>Email payroll</strong> that you're taking an ESA sick day.</li>
         </ol>
-        <blockquote class="ttoc-email">I was booked on <em>[date]</em> to work at <em>[school]</em> for <em>[teacher]</em>, but I am sick and I am taking an ESA sick day. I have contacted the admin to let them know I can't come in.</blockquote>
+        <p class="ttoc-case">The call-out comes in while you're sick, the night before or the morning of:</p>
+        <ol class="ttoc-steps">
+          <li><strong>Decline it in Atrieve</strong> and choose <strong>Illness</strong> as the reason.</li>
+          <li><strong>Email payroll</strong> that you're taking an ESA sick day.</li>
+        </ol>
+        <p>Payroll is the contact named at the bottom of your pay stub — currently Dion Brook, <a href="mailto:dion.brook@sd54.bc.ca">dion.brook@sd54.bc.ca</a>, 250-877-6825. Just say you're sick; no details.</p>
+        <blockquote class="ttoc-email">I was called out on <em>[date]</em> to work at <em>[school]</em> for <em>[teacher]</em>, but I am sick and I am taking an ESA sick day.</blockquote>
       </div>
 
 <?php /* s.49.1(3) average day's pay = amount paid or payable for work done

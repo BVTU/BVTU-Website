@@ -233,6 +233,7 @@
 .sick-formula .sf-den .sf-tag { margin-bottom: .1rem; }
 
 /* ── Sick-day how-to ──────────────────────────────────────── */
+.ttoc-case { font-weight: 700; color: var(--text); margin: 1rem 0 .3rem; }
 .ttoc-steps { font-size: .93rem; line-height: 1.8; padding-left: 1.3rem; color: var(--text); margin: 0 0 .5rem; }
 .ttoc-email {
   margin: .75rem 0 0;
