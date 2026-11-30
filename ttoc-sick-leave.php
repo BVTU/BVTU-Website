@@ -35,8 +35,31 @@ ttocPageStart('Sick Leave',
           <li><strong>The day must already be booked.</strong> You call in sick for a TTOC assignment you have accepted, before it starts.</li>
           <li><strong>Eligible after 90 days of employment</strong> — calendar days since you were hired onto the TTOC list, not days worked. BVTU reads the Act this way.</li>
           <li><strong>Full 5 days every calendar year.</strong> Not prorated if you're hired mid-year; unused days don't carry over. A fresh 5 on January 1.</li>
-          <li><strong>Paid at an average day's pay</strong>, by the formula in section 49.1 of the Act.</li>
         </ul>
+      </div>
+
+<?php /* s.49.1(3) average day's pay = amount paid or payable for work done
+           and wages earned in the 30 calendar days before the leave (incl.
+           vacation pay, stat pay, ESA sick pay; excl. overtime) / days worked
+           or wages earned in that window (paid stats, vacation and ESA sick
+           days count). gov.bc.ca guidance: not based on the hours scheduled
+           on the sick day, and there are no partial sick days, so a booked
+           half day called in sick still gets the full average. Half-day
+           call-outs count as a whole day in the divisor, which is what pulls
+           a TTOC's average below a full day's rate. */ ?>
+      <div class="ttoc-section">
+        <div class="ttoc-section-head">How the ESA days are paid</div>
+        <div class="milestone">
+          <strong>Earnings in the 30 days before you're sick ÷ days you worked in those 30 days</strong>
+        </div>
+        <ul>
+          <li>A half-day call-out counts as a whole day, so half days in those 30 days pull your sick pay below a full day's rate.</li>
+          <li>A booked half day you call in sick for is paid the full average, not half.</li>
+          <li>Paid statutory holidays in the 30 days count as days worked. Overtime doesn't count.</li>
+        </ul>
+      </div>
+
+      <div class="ttoc-section">
 
         <div class="milestone">
           <strong>Day 21 is different.</strong> Once you have been in the same assignment for <strong>21 consecutive days</strong>, Clause G.22 of the collective agreement gives you the same sick leave as a continuing teacher. That is a separate entitlement, not part of the 5 ESA days.
@@ -45,6 +68,16 @@ ttocPageStart('Sick Leave',
         <div class="info-box" style="font-size:.9rem;margin-top:.5rem;">
           A provincial grievance is currently active regarding TTOC sick leave when illness prevents accepting work (as opposed to cancelling a booked assignment). Contact the BVTU president for the latest status.
         </div>
+      </div>
+
+      <div class="ttoc-section" style="font-size:.9rem;">
+        <div class="ttoc-section-head">Sources</div>
+        <ul>
+          <li><a href="https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/00_96113_01" target="_blank" rel="noopener">Employment Standards Act, section 49.1</a> (BC Laws)</li>
+          <li><a href="https://www2.gov.bc.ca/gov/content/employment-business/employment-standards-advice/employment-standards/forms-resources/igm/esa-part-6-section-49-1" target="_blank" rel="noopener">Province's interpretation guide to section 49.1</a> (gov.bc.ca)</li>
+          <li><a href="https://www2.gov.bc.ca/gov/content/employment-business/employment-standards-advice/employment-standards/forms-resources/igm/esr-part-7-02-section-45-031" target="_blank" rel="noopener">Employment Standards Regulation, section 45.031: the 5 days</a> (gov.bc.ca)</li>
+          <li><a href="https://www.cupe.bc.ca/2022/04/12/bulletin-paid-sick-leave-for-all-k-12-members" target="_blank" rel="noopener">CUPE BC bulletin on paid sick leave in K-12, April 2022</a></li>
+        </ul>
       </div>
 
 <?php ttocPageEnd(); ?>
