@@ -49,12 +49,12 @@ ttocPageStart('Sick Leave',
            which is what pulls a TTOC's average below a full day's rate. */ ?>
       <div class="ttoc-section">
         <div class="ttoc-section-head">How the ESA days are paid</div>
-        <div class="sick-formula" role="math" aria-label="Average day's pay equals earnings in the 30 days before you're sick, divided by days you worked in those 30 days">
+        <div class="sick-formula" role="math" aria-label="Average day's pay equals earnings in the 30 days before you're sick, divided by days you were paid for in those 30 days">
           <span class="sf-lhs">Average day's pay</span>
           <span class="sf-op">=</span>
           <span class="sf-frac">
             <span class="sf-num">Earnings in the 30 days before you're sick</span>
-            <span class="sf-den">Days you worked in those 30 days</span>
+            <span class="sf-den">Days you were paid for in those 30 days</span>
           </span>
         </div>
 
