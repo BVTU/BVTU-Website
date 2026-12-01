@@ -1,0 +1,244 @@
+# =============================================================================
+# mountain_weather.yaml  -  Home Assistant package
+# Scrapes BV Nordic Centre and Hudson Bay Mountain Weather (no public APIs).
+#
+# Install:  configuration.yaml ->
+#             homeassistant:
+#               packages: !include_dir_named packages
+#           then copy this file to <config>/packages/mountain_weather.yaml
+#           and restart HA (a REST resource change needs a restart, not a reload
+#           of templates).
+#
+# Verified against live HTML fetched 2026-11-30 21:42 (BC time) and rendered
+# with Home Assistant 2026.2.3's own template engine; see test_scrapers.py.
+#
+# Failure behaviour (by design):
+#   Every sensor has an `availability:` template that runs the SAME regex as
+#   its value_template. If the site is down, returns an error page, or is
+#   redesigned so a field no longer matches, that sensor goes `unavailable`
+#   instead of showing 0 or a stale/wrong number.
+#   Why not just `{{ none }}` in value_template? In HA 2026.x the REST value
+#   template output is stringified, so none arrives as the string "None" and a
+#   numeric sensor logs "non-numeric value: 'None'" instead of going unavailable.
+#   The value_template still falls back to none as a second line of defence.
+#
+# Regexes are backslash-free on purpose ([0-9], [.], [^<], inline (?s)):
+# Jinja string literals are unicode-escape decoded, so \b, \1, \t etc. would
+# silently change meaning. Don't "tidy" them into \d / \s.
+#
+# robots.txt: bvnordic.ca allows all; hudsonbaymountainweather.com only blocks
+# Huawei's crawlers. Intervals are modest (10 min / 30 min) - keep them that way.
+# =============================================================================
+
+rest:
+  # ---------------------------------------------------------------------------
+  # Bulkley Valley Nordic Centre  -  homepage "Weather" box (#weather_db)
+  # Station = Weather Underground IBRITISH452 (elev 907 m). Page updates ~10 min.
+  # ---------------------------------------------------------------------------
+  - resource: https://bvnordic.ca/
+    scan_interval: 600
+    timeout: 30
+    headers:
+      User-Agent: "Mozilla/5.0 (HomeAssistant; mountain weather display)"
+    sensor:
+      - name: "BV Nordic Temperature"
+        unique_id: bv_nordic_temperature
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        availability: >-
+          {{ value is string and value | regex_findall("(?s)<td>Temp</td>[^<]*<td>Wind Chill</td>[^<]*</tr>[^<]*<tr>[^<]*<td><b>(-?[0-9]+(?:[.][0-9]+)?) C</b>") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("(?s)<td>Temp</td>[^<]*<td>Wind Chill</td>[^<]*</tr>[^<]*<tr>[^<]*<td><b>(-?[0-9]+(?:[.][0-9]+)?) C</b>") %}
+          {{ m[0] | float(none) if m else none }}
+      - name: "BV Nordic Wind Average"
+        unique_id: bv_nordic_wind_avg
+        device_class: wind_speed
+        state_class: measurement
+        unit_of_measurement: "km/h"
+        availability: >-
+          {{ value is string and value | regex_findall("(?s)<td>Wind Avg</td>[^<]*<td>Wind Gust</td>[^<]*</tr>[^<]*<tr>[^<]*<td><b>(-?[0-9]+(?:[.][0-9]+)?) km/h") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("(?s)<td>Wind Avg</td>[^<]*<td>Wind Gust</td>[^<]*</tr>[^<]*<tr>[^<]*<td><b>(-?[0-9]+(?:[.][0-9]+)?) km/h") %}
+          {{ m[0] | float(none) if m else none }}
+      - name: "BV Nordic Wind Gust"
+        unique_id: bv_nordic_wind_gust
+        device_class: wind_speed
+        state_class: measurement
+        unit_of_measurement: "km/h"
+        availability: >-
+          {{ value is string and value | regex_findall("(?s)<td>Wind Avg</td>[^<]*<td>Wind Gust</td>[^<]*</tr>[^<]*<tr>[^<]*<td><b>[^<]*</b></td>[^<]*<td><b>(-?[0-9]+(?:[.][0-9]+)?) km/h") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("(?s)<td>Wind Avg</td>[^<]*<td>Wind Gust</td>[^<]*</tr>[^<]*<tr>[^<]*<td><b>[^<]*</b></td>[^<]*<td><b>(-?[0-9]+(?:[.][0-9]+)?) km/h") %}
+          {{ m[0] | float(none) if m else none }}
+      - name: "BV Nordic Precipitation 24h"
+        unique_id: bv_nordic_precip_24h
+        device_class: precipitation
+        state_class: measurement
+        unit_of_measurement: "mm"
+        availability: >-
+          {{ value is string and value | regex_findall("(?s)<td>24h Precip</td>[^<]*<td>Latest Precip Event</td>[^<]*</tr>[^<]*<tr>[^<]*<td><b>(-?[0-9]+(?:[.][0-9]+)?) mm</b>") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("(?s)<td>24h Precip</td>[^<]*<td>Latest Precip Event</td>[^<]*</tr>[^<]*<tr>[^<]*<td><b>(-?[0-9]+(?:[.][0-9]+)?) mm</b>") %}
+          {{ m[0] | float(none) if m else none }}
+      - name: "BV Nordic Updated"
+        unique_id: bv_nordic_updated
+        device_class: timestamp
+        availability: >-
+          {{ value is string and value | regex_findall('(?s)id="weather_db".*?<td colspan="2"><b>([A-Z][a-z]{2} [0-9]{1,2}, [0-9]{1,2}:[0-9]{2} [ap]m)</b>') | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall('(?s)id="weather_db".*?<td colspan="2"><b>([A-Z][a-z]{2} [0-9]{1,2}, [0-9]{1,2}:[0-9]{2} [ap]m)</b>') %}
+          {% set n = now() %}
+          {% set t = strptime(m[0] ~ ' ' ~ n.year, '%b %d, %I:%M %p %Y', none) if m else none %}
+          {% if t %}{% set t = t | as_local %}{% if t > n + timedelta(days=1) %}{% set t = t.replace(year=n.year - 1) %}{% endif %}{% endif %}
+          {{ t.isoformat() if t else none }}
+
+  # ---------------------------------------------------------------------------
+  # Hudson Bay Mountain Weather  -  index.php (all stations are on this page;
+  # snow_data.php / forecast_data.php do NOT carry these fields).
+  # Mid-mountain main station = Weather Underground IBCSMITH2 (elev 1500 m).
+  # ---------------------------------------------------------------------------
+  - resource: https://www.hudsonbaymountainweather.com/
+    scan_interval: 1800
+    timeout: 30
+    headers:
+      User-Agent: "Mozilla/5.0 (HomeAssistant; mountain weather display)"
+    sensor:
+      # --- Mid-mountain main station (Sky Conditions + Precipitation cards) ---
+      - name: "HBM Mid Temperature"
+        unique_id: hbm_mid_temperature
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        availability: >-
+          {{ value is string and value | regex_findall("(?s)>Sky Conditions</div>(?:(?!card-header).)*?Air temp</span><span class='fs-3'><span class='fw-bolder'>(-?[0-9]+(?:[.][0-9]+)?)[^<]*</span>") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("(?s)>Sky Conditions</div>(?:(?!card-header).)*?Air temp</span><span class='fs-3'><span class='fw-bolder'>(-?[0-9]+(?:[.][0-9]+)?)[^<]*</span>") %}
+          {{ m[0] | float(none) if m else none }}
+      - name: "HBM Mid Wind Speed"
+        unique_id: hbm_mid_wind_speed
+        device_class: wind_speed
+        state_class: measurement
+        unit_of_measurement: "km/h"
+        availability: >-
+          {{ value is string and value | regex_findall("(?s)>Sky Conditions</div>(?:(?!card-header).)*?Air temp</span>(?:(?!card-header).)*?<span class='fs-3 fw-bolder'>(-?[0-9]+(?:[.][0-9]+)?)</span><span class='small'> km/h") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("(?s)>Sky Conditions</div>(?:(?!card-header).)*?Air temp</span>(?:(?!card-header).)*?<span class='fs-3 fw-bolder'>(-?[0-9]+(?:[.][0-9]+)?)</span><span class='small'> km/h") %}
+          {{ m[0] | float(none) if m else none }}
+      - name: "HBM Mid Wind Gust"
+        unique_id: hbm_mid_wind_gust
+        device_class: wind_speed
+        state_class: measurement
+        unit_of_measurement: "km/h"
+        availability: >-
+          {{ value is string and value | regex_findall("(?s)>Sky Conditions</div>(?:(?!card-header).)*?<span class='pe-2'>Gusts</span>(-?[0-9]+(?:[.][0-9]+)?)<span class='small'> km/h") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("(?s)>Sky Conditions</div>(?:(?!card-header).)*?<span class='pe-2'>Gusts</span>(-?[0-9]+(?:[.][0-9]+)?)<span class='small'> km/h") %}
+          {{ m[0] | float(none) if m else none }}
+      - name: "HBM Snow Since 4pm"
+        unique_id: hbm_mid_snow_since_4pm
+        device_class: precipitation
+        state_class: measurement
+        unit_of_measurement: "cm"
+        icon: mdi:snowflake
+        availability: >-
+          {{ value is string and value | regex_findall("(?s)>Precipitation</div>(?:(?!card-header).)*?since 4 pm</span><span class='fs-3 fw-bolder pe-2'>(-?[0-9]+(?:[.][0-9]+)?)</span><span class='small'>cm") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("(?s)>Precipitation</div>(?:(?!card-header).)*?since 4 pm</span><span class='fs-3 fw-bolder pe-2'>(-?[0-9]+(?:[.][0-9]+)?)</span><span class='small'>cm") %}
+          {{ m[0] | float(none) if m else none }}
+      - name: "HBM Snow 24h"
+        unique_id: hbm_mid_snow_24h
+        device_class: precipitation
+        state_class: measurement
+        unit_of_measurement: "cm"
+        icon: mdi:snowflake
+        availability: >-
+          {{ value is string and value | regex_findall("(?s)>Precipitation</div>(?:(?!card-header).)*?last 24 hr</span><span class='fs-3 fw-bolder pe-2'>(-?[0-9]+(?:[.][0-9]+)?)</span><span class='small'>cm") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("(?s)>Precipitation</div>(?:(?!card-header).)*?last 24 hr</span><span class='fs-3 fw-bolder pe-2'>(-?[0-9]+(?:[.][0-9]+)?)</span><span class='small'>cm") %}
+          {{ m[0] | float(none) if m else none }}
+      - name: "HBM Snow 7 Days"
+        unique_id: hbm_mid_snow_7d
+        device_class: precipitation
+        state_class: measurement
+        unit_of_measurement: "cm"
+        icon: mdi:snowflake
+        availability: >-
+          {{ value is string and value | regex_findall("(?s)>Precipitation</div>(?:(?!card-header).)*?Last 7 days</span>(-?[0-9]+(?:[.][0-9]+)?) cm") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("(?s)>Precipitation</div>(?:(?!card-header).)*?Last 7 days</span>(-?[0-9]+(?:[.][0-9]+)?) cm") %}
+          {{ m[0] | float(none) if m else none }}
+      - name: "HBM Snow Season Total"
+        unique_id: hbm_mid_snow_season
+        device_class: precipitation
+        state_class: measurement
+        unit_of_measurement: "cm"
+        icon: mdi:snowflake
+        availability: >-
+          {{ value is string and value | regex_findall("(?s)>Precipitation</div>(?:(?!card-header).)*?Season total</span>(-?[0-9]+(?:[.][0-9]+)?) cm") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("(?s)>Precipitation</div>(?:(?!card-header).)*?Season total</span>(-?[0-9]+(?:[.][0-9]+)?) cm") %}
+          {{ m[0] | float(none) if m else none }}
+      - name: "HBM Updated"
+        unique_id: hbm_updated
+        device_class: timestamp
+        availability: >-
+          {{ value is string and value | regex_findall("<p class='hbm-small fw-bold'[^>]*>[A-Za-z]+ ([A-Z][a-z]{2} [0-9]{1,2}, [0-9]{4} - [0-9]{1,2}:[0-9]{2} [ap]m)</p>") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("<p class='hbm-small fw-bold'[^>]*>[A-Za-z]+ ([A-Z][a-z]{2} [0-9]{1,2}, [0-9]{4} - [0-9]{1,2}:[0-9]{2} [ap]m)</p>") %}
+          {% set t = strptime(m[0], '%b %d, %Y - %I:%M %p', none) if m else none %}
+          {{ (t | as_local).isoformat() if t else none }}
+
+      # --- Other stations on the same page ---
+      - name: "HBM Skyline Chair Temperature"
+        unique_id: hbm_skyline_temperature
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        availability: >-
+          {{ value is string and value | regex_findall("(?s)>Skyline Chair</span><span class='ps-2 fs-3'><span class='fw-bolder'>(-?[0-9]+(?:[.][0-9]+)?)</span>") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("(?s)>Skyline Chair</span><span class='ps-2 fs-3'><span class='fw-bolder'>(-?[0-9]+(?:[.][0-9]+)?)</span>") %}
+          {{ m[0] | float(none) if m else none }}
+      - name: "HBM Ski Club Temperature"
+        unique_id: hbm_club_temperature
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        availability: >-
+          {{ value is string and value | regex_findall("(?s)>Ski &amp; Board Club<span(?:(?!card-header).)*?Air temp</span><span class='fs-3'><span class='fw-bolder'>(-?[0-9]+(?:[.][0-9]+)?)</span>") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("(?s)>Ski &amp; Board Club<span(?:(?!card-header).)*?Air temp</span><span class='fs-3'><span class='fw-bolder'>(-?[0-9]+(?:[.][0-9]+)?)</span>") %}
+          {{ m[0] | float(none) if m else none }}
+      - name: "HBM Ski Club Updated"
+        unique_id: hbm_club_updated
+        device_class: timestamp
+        availability: >-
+          {{ value is string and value | regex_findall("Ski &amp; Board Club<span class='hbm-smaller ps-2'>([0-9]{1,2}:[0-9]{2} [ap]m)") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("Ski &amp; Board Club<span class='hbm-smaller ps-2'>([0-9]{1,2}:[0-9]{2} [ap]m)") %}
+          {% set n = now() %}
+          {% set t = strptime(n.strftime('%Y-%m-%d ') ~ m[0], '%Y-%m-%d %I:%M %p', none) if m else none %}
+          {% if t %}{% set t = t | as_local %}{% if t > n + timedelta(minutes=10) %}{% set t = t - timedelta(days=1) %}{% endif %}{% endif %}
+          {{ t.isoformat() if t else none }}
+      - name: "HBM Top of Panorama Temperature"
+        unique_id: hbm_panorama_temperature
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        availability: >-
+          {{ value is string and value | regex_findall("(?s)>Top of Panorama<span(?:(?!card-header).)*?Air temp</span><span class='fs-3'><span class='fw-bolder'>(-?[0-9]+(?:[.][0-9]+)?)</span>") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("(?s)>Top of Panorama<span(?:(?!card-header).)*?Air temp</span><span class='fs-3'><span class='fw-bolder'>(-?[0-9]+(?:[.][0-9]+)?)</span>") %}
+          {{ m[0] | float(none) if m else none }}
+      - name: "HBM Top of Panorama Updated"
+        unique_id: hbm_panorama_updated
+        device_class: timestamp
+        availability: >-
+          {{ value is string and value | regex_findall("Top of Panorama<span class='hbm-smaller ps-2'>([0-9]{1,2}:[0-9]{2} [ap]m)") | count > 0 }}
+        value_template: >-
+          {% set m = value | regex_findall("Top of Panorama<span class='hbm-smaller ps-2'>([0-9]{1,2}:[0-9]{2} [ap]m)") %}
+          {% set n = now() %}
+          {% set t = strptime(n.strftime('%Y-%m-%d ') ~ m[0], '%Y-%m-%d %I:%M %p', none) if m else none %}
+          {% if t %}{% set t = t | as_local %}{% if t > n + timedelta(minutes=10) %}{% set t = t - timedelta(days=1) %}{% endif %}{% endif %}
+          {{ t.isoformat() if t else none }}

@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- Required meta tags -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, shrink-to-fit=no">
+<title>Snow Forecast Accuracy - Hudson Bay Mountain Weather</title>
+<meta name="description" content="Tracking forecasted versus actual weather conditions on a daily basis for Hudson Bay Mountain ski and snowboard recreation area." />
+<meta name="keywords" content="weather, forecast, current, conditions" />
+<meta name="location" content="Smithers, British Columbia, Canada" />
+<meta name="robots" content="index, follow" />
+<meta property="og:title" content="Snow Forecast Accuracy - Hudson Bay Mountain Weather" />
+<meta property="og:description" content="Tracking forecasted versus actual weather conditions on a daily basis for Hudson Bay Mountain ski and snowboard recreation area." />
+<meta property="og:site_name" content="hudsonbaymountainweather.com" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://www.hudsonbaymountainweather.com/forecast_data.php" />
+<meta property="og:image" content="https://www.hudsonbaymountainweather.com/img/core/wxbackground.jpg" />
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="mask-icon" href="/safari-pinned-tab.svg" color="#5bbad5">
+<meta name="apple-mobile-web-app-title" content="Hudson Bay Mountain Weather">
+<meta name="application-name" content="Hudson Bay Mountain Weather">
+<meta name="msapplication-TileColor" content="#da532c">
+<meta name="theme-color" content="#ffffff">
+<!-- Bootstrap CSS -->
+<link href="css/bootstrap-yeti530.min.css" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link href="css/hbmwx2023.css" rel="stylesheet">
+<style>
+/*	forecast_data.php */
+.group-linea {height: 40px;}
+.group-lineb {height: 40px;border-bottom: 2px solid #bbbbbb;}
+/* modify breakpoint for small 568px */
+@media (min-width: 480px) {
+  	.local-d-smm-none {display:none !important;}
+}
+</style>
+<script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+<script type="text/javascript">
+google.load('visualization', '1', {'packages':['corechart']});
+google.charts.setOnLoadCallback(drawTempChart);
+google.charts.setOnLoadCallback(drawPrecipChart);
+function drawTempChart() {
+	/* trendlines are only supported by a continuous x-axis (number, date, etc...) not a discrete axis (string values)
+	var data = new google.visualization.arrayToDataTable();
+	*/
+    var data = new google.visualization.DataTable();
+    data.addColumn('string', 'Day');
+    data.addColumn('number', 'Forecast Low');
+    data.addColumn('number', 'Actual Low');
+    data.addColumn('number', 'Forecast High');
+    data.addColumn('number', 'Actual High');
+    data.addRows([	
+	    ['29',-7,-7.9,-5,-1.2],['28',-5,-3.9,-3,-0.2],['27',-4,-2.2,-2,-0.7],['26',-2,-0.9,-1,2.7],['25',-3,-0.9,-2,1.3],['24',-6,-4.3,-4,-0.7],['23',-8,-8.8,-7,-4.1],['22',-8,-9.9,-6,-8.1],['21',-5,-8.8,-4,-1.8],['20',-4,-3.1,-3,3.3],['19',-3,-0.6,-1,3.1],['18',-2,-3.8,0,1.9],['17',-3,-3.6,-1,0.8],['16',-4,-3,-2,0.9],['15',-3,-1.2,0,3.2],['14',0,1.3,1,4.9],['13',0,0.3,2,2.8],['12',-3,-0.8,0,1.9],['11',-2,-0.7,0,3.3],['10',-3,-1.9,0,1.6],['9',-3,-2.6,-2,-0.9],['8',-3,-1.8,-1,1.3],['7',-4,-2.6,-3,-0.5],['6',-3,-2.7,-2,0.1],['5',-3,-1.1,-1,0.9],['4',-1,-1.1,0,2.8],['3',-1,1.7,1,4],['2',-3,-1.1,0,2.2],['1',-3,-3.3,-1,1.1],    ]);   
+	/* sample data direct code
+	var data = google.visualization.arrayToDataTable([	  
+	  ['Day', 'Forecast Low', 'Actual Low', 'Forecast High', 'Actual High'],		  
+	  ['14',10.0,9.7,16.0,18.0],
+	]);
+	*/
+	var options = {
+		chartArea: { left:65, top:40, width:'93%' },
+		title: 'November 2026 Temperatures',
+		hAxis: {title: 'November 2026', direction: '-1'},
+		vAxis: {title: 'Temperature (celsius)', titleTextStyle: {italic: false}},
+		curveType: 'function',
+		legend: { position: 'bottom' },
+		series: {
+		      0: { color: '#5e81ac', pointSize: 3, lineDashStyle: [4,4] },
+		      1: { color: '#3366cc', pointSize: 8, pointShape: 'diamond', lineWidth: 3 },
+		      2: { color: '#bf616a', pointSize: 3, lineDashStyle: [4,4] },
+		      3: { color: '#f04124', pointSize: 8, pointShape: 'circle', lineWidth: 3 },
+		    },
+	};
+		
+    var chart = new google.visualization.LineChart(document.getElementById('chart_div'));
+    chart.draw(data, options);
+}
+function drawPrecipChart() {
+    var data = new google.visualization.DataTable();
+    data.addColumn('string', 'Day');
+    data.addColumn('number', 'Forecast Snowfall');
+    data.addColumn('number', 'Actual  Snowfall');
+    data.addRows([	
+	    ['29',0,0],['28',0,0],['27',0,0],['26',1,2],['25',3,4],['24',7,14],['23',2,6],['22',0,0],['21',0,0],['20',0,0],['19',0,0],['18',0,0],['17',0,0],['16',0,0],['15',1,0],['14',0,1],['13',0,0],['12',1,2],['11',1,1],['10',4,5],['9',0,5],['8',0,3],['7',10,20],['6',7,6],['5',4,4],['4',1,3],['3',0,1],['2',2,8],['1',2,10],    ]);   
+	/* sample data direct code
+	var data = google.visualization.arrayToDataTable([	  
+	  ['Day', 'Forecast Precip', 'Actual Precip'],		  
+	  ['14',1,2],
+	]);
+	*/
+	var options = {
+		chartArea: { left:65, top:40, width:'93%' },
+		title: 'November 2026 Snowfall',
+		hAxis: {title: 'November 2026', direction: '-1'},
+		vAxis: {title: 'Snowfall (cm)', titleTextStyle: {italic: false}},
+		curveType: 'function',
+		legend: { position: 'bottom' },
+		series: {
+		      0: { color: '#5e81ac', pointSize: 3, lineDashStyle: [4,4] },
+		      1: { color: '#3366cc', pointSize: 8, pointShape: 'diamond', lineWidth: 3 },
+		    },
+	};		
+    var chart = new google.visualization.LineChart(document.getElementById('precip_div'));
+    chart.draw(data, options);
+}
+</script>
+</head>
+<body>
+<!-- START Banner -->
+<header id="weather-banner">
+	<div class="container">
+		 <div class="row py-4 ps-3 px-xxl-0">
+		 	<div class="col-12 text-center pt-2 text-white" style="position:relative">
+		 		<img id="hbm-logopos" src="/img/logos/sandra-2023.png" alt="sandra" width="140" height="auto"> <!-- current logo -->
+		 		<!--<img id="hbm-logopos" src="/img/logos/table100-mountain-logo.png" alt="sandra" width="100" height="auto"> future logo to replace sandra's-->
+		 		<h2 style="text-shadow: 2px 2px 5px #555;">
+		 		 		 		 Hudson Bay Mountain Weather
+		 		 </h2>
+		 		<h4 class="fw-bold" style="text-shadow: 2px 2px 5px #555;">Forecast Data</h4> <!-- php variable different each page -->
+		 				 	</div>
+		 </div>
+	</div>
+</header>
+<!--	START Navbar
+#		November 13, 2026
+#		Site Menu wxsitemenu2026.php
+-->
+<nav class="navbar bg-dark sticky-top navbar-expand-lg" data-bs-theme="dark" id="navbar1"> <!-- # bootstrap yeti -->
+<!-- <nav class="navbar sticky-top navbar-expand-lg navbar-dark bg-primary" id="navbar1"> # flatly theme -->
+<div class="container">
+	<!-- navbar-brand will be image only -->
+	<a class="navbar-brand" href="/index.php"><img class="mx-2" src="/img/core/hbmwicon-mw.png" alt="" width="36" height="auto"><!--<span id="local-navbar-brand-text"><span class="d-none d-sm-inline-block"> Hudson Bay</span> Mountain Weather</span>--></a>
+	<!-- see waomenuowner.php from weatheratosoyoos.comz for php coding -->
+		<button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMountainWeather" aria-controls="navbarMountainWeather" aria-expanded="false" aria-label="Toggle navigation">
+		<span class="navbar-toggler-icon"></span>
+	</button>
+	<div class="collapse navbar-collapse justify-content-lg-center ms-2" id="navbarMountainWeather">
+		<!-- class cot = close on touch for jquery collapse nav-bar -->
+		<ul class="navbar-nav" id="hbmMenuItems">
+						<li class="nav-item"><a class="nav-link i1 cot" href="/index.php">Weather</a></li>
+			<!-- snow table and associative pages, sites -->
+			<li class="nav-item dropdown">
+		    	<a class="nav-link dropdown-toggle i2" href="#" id="navbarDropdown01" role="button" data-bs-toggle="dropdown" data-bs-auto-close="true" aria-expanded="false">Snow</a>
+				<ul class="dropdown-menu" aria-labelledby="navbarDropdown01">
+					<li><a class="dropdown-item cot" href="/snow_table.php">Snow Table</a></li>
+					<li><a class="dropdown-item cot" href="/snow_data.php">Snowfall Data</a></li>
+					<li><a class="dropdown-item cot" href="/snow_chart.php">Snowfall History</a></li>
+				</ul>
+			</li>			
+			<!-- forecast and associative pages, sites -->
+			<!-- //<li class="nav-item"><a class="nav-link i3 cot" href="/snowforecast.php">Forecast</a></li>-->
+			<li class="nav-item dropdown">
+		    	<a class="nav-link dropdown-toggle i3" href="#" id="navbarDropdown01" role="button" data-bs-toggle="dropdown" data-bs-auto-close="true" aria-expanded="false">Forecast</a>
+				<ul class="dropdown-menu" aria-labelledby="navbarDropdown01">
+					<li><a class="dropdown-item cot" href="/snowforecast.php">Mountain Forecast</a></li>
+					<li><a class="dropdown-item cot" href="/forecast_data.php">Forecast Data</a></li>
+					<li><hr class="dropdown-divider mx-2" style="border-color:#ff004c;"></li>
+					<li><a class="dropdown-item cot" href="https://avalanche.ca/map?lat=55.025074&lng=-127.324275" onclick="window.open(this.href); return false;" title="Avalanche Forecasts BC">Avalanche Forecasts</a></li>
+				</ul>
+			</li>			
+			<!-- about our site -->			
+			<li class="nav-item dropdown">
+		    	<a class="nav-link dropdown-toggle i4" href="#" id="navbarDropdown01" role="button" data-bs-toggle="dropdown" data-bs-auto-close="true" aria-expanded="false">About</a>
+				<ul class="dropdown-menu" aria-labelledby="navbarDropdown01">
+					<li><a class="dropdown-item cot" href="/weather_history.php">Weather History</a></li>
+					<li><a class="dropdown-item cot" href="/weather_questions.php">Weather Questions</a></li>
+					<li><hr class="dropdown-divider mx-2" style="border-color:#ff004c;"></li>
+					<li><a class="dropdown-item cot" href="/visitors_chart.php">Visitors History</a></li>
+					<li><a class='dropdown-item cot' href="/visitors_map.php">Visitors Mapped<sup><i class='ms-1 fas fa-key text-danger fa-xs'></i></sup></a></li>
+					<!--<li><a class="dropdown-item cot" href="https://www.wunderground.com/dashboard/pws/IBCSMITH2" onclick="window.open(this.href); return false;">Weather Underground</a></li>-->
+				</ul>
+			</li>			
+			<li class="nav-item dropdown">
+	    		<a class="nav-link dropdown-toggle i5" href="#" id="navbarDropdown02" role="button" data-bs-toggle="dropdown" data-bs-auto-close="true" aria-expanded="false">Smithers</a>
+				<ul class="dropdown-menu" aria-labelledby="navbarDropdown02">
+				  <li><a class="dropdown-item cot" href="/smithersweather.php">Smithers Weather</a></li>
+				  <!-- <li><a class="dropdown-item cot" href="https://bulkleyrivercam.com" onclick="window.open(this.href); return false;" title="Bulkley River">Bulkley River</a></li> -->
+					<li><hr class="dropdown-divider mx-2" style="border-color:#ff004c;"></li>
+				  <li><a class="dropdown-item cot" href="https://weather.gc.ca/en/location/index.html?coords=54.782,-127.166" onclick="window.open(this.href); return false;" title="Current Conditions and 7 day Forecast">Smithers Airport</a></li>
+				  <li><a class="dropdown-item cot" href="https://climate.weather.gc.ca/climate_normals/results_1981_2010_e.html?searchType=stnName&txtStationName=smithers&searchMethod=contains&txtCentralLatMin=0&txtCentralLatSec=0&txtCentralLongMin=0&txtCentralLongSec=0&stnID=487&dispBack=1" onclick="window.open(this.href); return false;">Climate Normals</a></li>
+				  <!-- //<li><a class="dropdown-item cot" href="https://avalanche.ca/map?lat=55.025074&lng=-127.324275" onclick="window.open(this.href); return false;" title="Avalanche Forecasts BC">Avalanche Forecasts</a></li> -->
+				  <li><a class="dropdown-item cot" href="https://weather.gc.ca/satellite/satellite_anim_e.html?sat=goes&area=wcan&type=vvi" onclick="window.open(this.href); return false;" title="Western Canada - IR + Visible">Satellite Images</a></li>
+				  <li><a class="dropdown-item cot" href="https://weather.gc.ca/?layers=radar&province=BC&zoom=7&center=54.23548150,-128.31827481" onclick="window.open(this.href); return false;" title="BC Weather Radar">BC Radar</a></li>
+				</ul>
+			</li>
+			<li class="nav-item dropdown pe-lg-2 pb-2 pb-lg-0">
+	    		<a class="nav-link dropdown-toggle i6" href="#" id="navbarDropdown03" role="button" data-bs-toggle="dropdown" data-bs-auto-close="true" aria-expanded="false">Resort</a>
+				<ul class="dropdown-menu" aria-labelledby="navbarDropdown03">
+					<li><a class="dropdown-item cot" href="/earlyears_hbm.php">Mountain Early Years</a></li>
+					<li><hr class="dropdown-divider mx-2" style="border-color:#ff004c;"></li>
+					<li><a class="dropdown-item cot" href="https://hudsonbaymountain.com/" onclick="window.open(this.href); return false;">Hudson Bay Mountain</a></li>
+					<li><a class="dropdown-item cot" href="https://www.hudsonbaymountain.com/blank-33" onclick="window.open(this.href); return false;">Snow Report</a></li>
+					<li><a class="dropdown-item cot" href="https://www.hudsonbaymountain.com/mountainoperations" onclick="window.open(this.href); return false;">Operations</a></li>
+					<li><hr class="dropdown-divider mx-2" style="border-color:#ff004c;"></li>
+				  	<li><a class='dropdown-item cot' href="/hbmresort/index.php">Resort Feed<sup><i class='ms-1 fas fa-key text-danger fa-xs'></i></sup></a></li>
+				</ul>
+			</li>
+			<li class="nav-item" id="hbmw-menu-seperator"><a class="nav-link i6a cot" href="https://bulkleyrivercam.com" onclick="window.open(this.href); return false;">Bulkley River</a></li>
+		</ul>
+		<ul class="navbar-nav mt-2 mt-lg-1 ms-lg-2">
+			<!--<li class="nav-item"><a class="nav-link i7 cot" href="https://sandrah.biz" onclick="window.open(this.href); return false;"><span class="d-none d-lg-inline-block me-1 me-lg-0"><i class="fas fa-coffee" style="color:#fb0000;" data-bs-toggle='tooltip' data-bs-html='true' data-bs-placement='left' title="Bulkley River Cam"></i></span><span class="d-lg-none ms-0">Bulkley River Cam</span></a></li> -->
+			<li class="nav-item"><a class="nav-link i7 cot" href="https://schussboomerdownhill.com" onclick="window.open(this.href); return false;"><span class="d-none d-lg-inline-block me-1 me-lg-0"><i class="fas fa-skiing" style="color:#fb0000;" data-bs-toggle='tooltip' data-bs-html='true' data-bs-placement='left' title="Schussboomer Downhill Race<hr class='border border-white border-1 opacity-100 my-1 py-0' />Historical Record"></i></span><span class="d-lg-none ms-0">Schussboomer Downhill Race</span></a></li>
+			<!--  -->
+			<li class='nav-item'><a class='nav-link i7a cot' href='/sponsors.php'><span class='d-none d-lg-inline-block me-1 me-lg-0'><i class='fas fa-store' style='color:#43ac6a;' data-bs-toggle='tooltip' data-bs-html='true' data-bs-placement='left' title='Sponsors'></i></span><span class='d-lg-none ms-0'>Sponsors</span></a></li>
+			<li class="nav-item"><a class="nav-link i8 cot" href="/privacy_policy.php"><span class="d-none d-lg-inline-block me-1 me-lg-0"><i class="fas fa-eye" data-bs-toggle='tooltip' data-bs-placement='left' title="Privacy & Terms"></i></span><span class="d-lg-none ms-0">Privacy &amp; Terms</span></a></li>
+			<li class="nav-item"><a class="nav-link i9 cot" href="/sitemap.php"><span class="d-none d-lg-inline-block me-1 me-lg-0"><i class="fas fa-sitemap" data-bs-toggle='tooltip' data-bs-placement='right' title="Site Map"></i></span><span class="d-lg-none ms-0">Site Map</span></a></li>
+		</ul>
+	</div>
+</div>
+</nav>
+<div class="container-fluid fw-light py-1">
+			<div class="row mt-2">
+			<div class="col text-center">
+				<!-- Banner Logos only excludes Sandra -->
+				<a href="https://smithershomesforsale.ca" data-bs-toggle='tooltip' data-bs-html='true' data-bs-offset='0,7' title="Vanita Des Mazes Remax Smithers<hr class='my-1 py-0' />Homes for Sale - Find your Dream Home" onclick='window.open(this.href); return false;'><img class='supporter d-inline-block align-middle mt-2 me-2 me-sm-4' alt='logo' src="/img/sponsors/VanitaDesMazes.png"></a><a href="https://www.trailsnorth.ca/" data-bs-toggle='tooltip' data-bs-html='true' data-bs-offset='0,7' title="Trails North Powersport<hr class='my-1 py-0' />Dealer for POLARIS, HONDA and HUSQVARNA since 1989" onclick='window.open(this.href); return false;'><img class='supporter d-inline-block align-middle mt-2 me-2 me-sm-4' alt='logo' src="/img/sponsors/trailsnorth.png"></a><a href="http://smitherssnowmobileassociation.com/" data-bs-toggle='tooltip' data-bs-html='true' data-bs-offset='0,7' title="Smithers Snowmobile Association<hr class='my-1 py-0' />Best Snow on Earth!" onclick='window.open(this.href); return false;'><img class='supporter d-inline-block align-middle mt-2 me-2 me-sm-4' alt='logo' src="/img/sponsors/SSA.jpg"></a><a href="https://www.localsupplyco.ca/" data-bs-toggle='tooltip' data-bs-html='true' data-bs-offset='0,7' title="Local Supply Company<hr class='my-1 py-0' />We're local, you know us, we know outdoor products!" onclick='window.open(this.href); return false;'><img class='supporter d-inline-block align-middle mt-2 me-2 me-sm-4' alt='logo' src="/img/sponsors/LocalSupply.png"></a><a href="https://smithersbrewing.com/" data-bs-toggle='tooltip' data-bs-html='true' data-bs-offset='0,7' title="Smithers Brewing Co<hr class='my-1 py-0' />A little timber framed brewery in a kick ass town" onclick='window.open(this.href); return false;'><img class='supporter d-inline-block align-middle mt-2 me-2 me-sm-4' alt='logo' src="/img/sponsors/SBC_Crest.jpg"></a><a href="https://wmc.rbcwealthmanagement.com/peterson-wealth-management" data-bs-toggle='tooltip' data-bs-html='true' data-bs-offset='0,7' title="RBC Wealth Management<hr class='my-1 py-0' />Shauna Peterson<br />Joscelyn Krauskopf<br />George Whitehead" onclick='window.open(this.href); return false;'><img class='supporter d-inline-block align-middle mt-2 me-2 me-sm-4' alt='logo' src="/img/sponsors/RBCWealth.png"></a><a href="https://oscarssports.com" data-bs-toggle='tooltip' data-bs-html='true' data-bs-offset='0,7' title="Oscar's Fly & Tackle Shop<hr class='my-1 py-0' />Your source for fishing gear" onclick='window.open(this.href); return false;'><img class='supporter d-inline-block align-middle mt-2 me-2 me-sm-4' alt='logo' src="/img/sponsors/OscarsRetro.jpg"></a><a href="http://www.hudsonbaymountainvillage.com/" data-bs-toggle='tooltip' data-bs-html='true' data-bs-offset='0,7' title="The Estates<hr class='my-1 py-0' />Hudson Bay Mountain Village - Custom Homes and Cabins" onclick='window.open(this.href); return false;'><img class='supporter d-inline-block align-middle mt-2 me-2 me-sm-4' alt='logo' src="/img/sponsors/HBMVillage.png"></a>	
+			</div>
+		</div>
+</div>
+<div class="container-xxl fw-light">
+	<div class="row mt-4">
+		<div class="col">
+			<h2 class="mb-0 text-center"><span class="d-inline-block me-0 me-sm-3">Snow Forecast Accuracy</span><span class="d-inline-block">A Comparison</span><br /><small class="text-muted d-inline-block">Temperature and Precipitation</small><br /></h2>
+			<p class="hbm-tiny mt-0 text-center">mysql data table updated  </p>
+		</div>
+	</div>	
+	<!-- TODAYS AND YESTERDAY FORECAST AND ACTUAL DATA -->
+	<div class="row mt-4">
+		<div class="col-12 col-md-6">
+			<p class='h6'>Today's Forecast - <span class='small'>Nov 30</span> <span class='hbm-tiny'>valid to 6:00 am next day</span></p>			<table class='table table-borderless table-striped'>
+				<thead class='table-special'><tr><td>Low <span class="hbm-tiny">&deg;c</span></td><td>High <span class="hbm-tiny">&deg;c</span></td><td>Rain <span class="hbm-tiny">mm</span></td><td>Snow <span class="hbm-tiny">cm</span></td><td>LE<sup>*</sup> <span class="hbm-tiny">mm</span></td></tr></thead>
+				<tbody><tr><td>-8</td><td>-6</td><td>0</td><td>0</td><td>0</td></tr></tbody>			</table>
+			<p class="hbm-tiny"><sup>*</sup>LE = Liquid Equivalent [rain (mm) + snow (cm) * 10 /10]</p>
+		</div>	
+		<div class="col-12 col-md-6">
+			<p class='h6'>Yesterday's Forecast and Actual Data - <span class='small'>Nov 29</span></p>			<table class='table table-borderless table-striped'>
+				<thead class='table-special'><tr><td>Low <span class="hbm-tiny">&deg;c</span></td><td>High <span class="hbm-tiny">&deg;c</span></td><td>Rain <span class="hbm-tiny">mm</span></td><td>Snow <span class="hbm-tiny">cm</span></td><td>LE<sup>*</sup> <span class="hbm-tiny">mm</span></td></tr></thead>
+				<tbody><tr><td>-7</td><td>-5</td><td>0</td><td>0</td><td>0</td></tr><tr class='table-success-subtle fw-semibold'><td>-7.9</td><td>-1.2</td><td>0</td><td>0</td><td>0</td></tr></tbody>			</table>
+		</div>	
+	</div>	
+	<!-- CHARTS & DATA SINGLE COLUMN UNTIL XL SCREENS THEN 2 COLUMN LAYOUT -->
+	<div class="row mt-5">
+		<!-- TEMPERATURE CHART google line chart -->			
+		<div class="col-12 col-xl-6">
+			<div class="row">
+				<div class="col-6 ps-3"><h5 class="mb-0">Compare Temperatures</h5><p class="hbm-tiny mt-0">Forecast vs Actual</p></div>
+				<div class="col-6 text-end"><a href="forecast_data_degrees.php" class="btn btn-primary rounded px-2" type="button"><i class="fas fa-temperature-low me-2"></i>Temperature History</a></div>
+			</div>
+			<div id='chart_div' class="pe-2 pe-lg-0" style='width: 100%; height: 500px;'></div>
+			<div class="row bg-success-subtle py-2">
+				<div class="col-12 col-sm-6 col-lg-3 col-xl-6 text-end px-4"><span class="float-start position-relative small">Average Low</span><span class="small me-2">(-4.3&deg;c)</span><span class='fs-6 fw-semibold'>-3.6&deg;c</span></div>
+				<div class="col-12 col-sm-6 col-lg-3 col-xl-6 text-end px-4"><span class="float-start position-relative small">Low Variation</span><span class='fs-6 fw-semibold' style="color:#3366cc">0.7&deg;c</span></div>
+				<div class="col-12 col-sm-6 col-lg-3 col-xl-6 text-end px-4"><span class="float-start position-relative small">Average High</span><span class="small me-2">(-2.6&deg;c)</span><span class='fs-6 fw-semibold'>-0.1&deg;c</span></div>
+				<div class="col-12 col-sm-6 col-lg-3 col-xl-6 text-end px-4"><span class="float-start position-relative small">High Variation</span><span class='fs-6 fw-semibold' style="color:#f04124">2.4&deg;c</span></div>
+			</div>
+		</div>
+		<!-- PRECIPITATION CHART google line chart -->			
+		<div class="col-12 col-xl-6 mt-4 mt-xl-0">
+			<div class="row">
+				<div class="col-6 ps-3"><h5 class="mb-0">Compare Snowfall</h5><p class="hbm-tiny mt-0">Forecast vs Actual</p></div>
+				<div class="col-6 text-end"><a href="forecast_data_precip.php" class="btn btn-primary rounded px-2" type="button"><i class="fas fa-umbrella me-2"></i>Precipitation History</a></div>
+			</div>
+			<div id='precip_div' class="pe-2 pe-lg-0" style='width: 100%; height: 500px;'></div>
+			<div class="row bg-success-subtle py-2">
+				<div class="col-12 col-sm-6 col-lg-3 col-xl-6 text-end px-4"><span class="float-start position-relative small">Forecast Total</span><span class='fs-6 fw-semibold'>46 cm </span></div>
+				<div class="col-12 col-sm-6 col-lg-3 col-xl-6 text-end px-4"><span class="float-start position-relative small">Actual Total</span><span class='fs-6 fw-semibold'>95 cm </span></div>
+				<div class="col-12 col-sm-6 col-lg-3 col-xl-6 text-end px-4"><span class="float-start position-relative small">Variance</span><span class='fs-6 fw-semibold'>49 cm </span></div>
+				<div class="col-12 col-sm-6 col-lg-3 col-xl-6 text-end px-4"><span class="float-start position-relative small">Variance</span><span class='fs-6 fw-semibold'>207<span class="ps-2">%</span></span></div>
+			</div>
+					</div>		
+	</div>
+	<!-- FORECAST-ACTUAL TABULAR DATA -->
+	<div class="row mt-5">
+		<div class="col-12">
+			<img class='float-end mt-2 local-d-smm-none' alt='sw' src='img/core/swipe.png' style='width:24px;height:auto;position:relative;top:-5px;'><h5>Forecast Data <span class='text-muted hbm-tiny'>November 2026</span></h5><div class='table-responsive'><table class='table table-borderless local-fixhead' id='snowdensity'><thead class='table-special'><tr><th class='text-start'>Date</th><th>f/a</th><th>Low<br />&#176;C</th><th>High<br />&#176;C</th><th>Rain<br />mm</th><th>Snow<br />cm</th><th>Equiv<br />mm</th></tr></thead><tbody class='table-group-divider'><tr class='group-linea'><td class='obsdate text-start'>Nov 29</td><td>a</td><td>-7.9</td><td>-1.2</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-7</td><td>-5</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 28</td><td>a</td><td>-3.9</td><td>-0.2</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-5</td><td>-3</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 27</td><td>a</td><td>-2.2</td><td>-0.7</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-4</td><td>-2</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 26</td><td>a</td><td>-0.9</td><td>2.7</td><td>0</td><td>2</td><td>2</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-2</td><td>-1</td><td>0</td><td>1</td><td>1</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 25</td><td>a</td><td>-0.9</td><td>1.3</td><td>0</td><td>4</td><td>5</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-3</td><td>-2</td><td>0</td><td>3</td><td>3</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 24</td><td>a</td><td>-4.3</td><td>-0.7</td><td>0</td><td>14</td><td>12</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-6</td><td>-4</td><td>0</td><td>7</td><td>7</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 23</td><td>a</td><td>-8.8</td><td>-4.1</td><td>0</td><td>6</td><td>4</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-8</td><td>-7</td><td>0</td><td>2</td><td>2</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 22</td><td>a</td><td>-9.9</td><td>-8.1</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-8</td><td>-6</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 21</td><td>a</td><td>-8.8</td><td>-1.8</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-5</td><td>-4</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 20</td><td>a</td><td>-3.1</td><td>3.3</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-4</td><td>-3</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 19</td><td>a</td><td>-0.6</td><td>3.1</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-3</td><td>-1</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 18</td><td>a</td><td>-3.8</td><td>1.9</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-2</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 17</td><td>a</td><td>-3.6</td><td>0.8</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-3</td><td>-1</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 16</td><td>a</td><td>-3</td><td>0.9</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-4</td><td>-2</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 15</td><td>a</td><td>-1.2</td><td>3.2</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-3</td><td>0</td><td>0</td><td>1</td><td>1</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 14</td><td>a</td><td>1.3</td><td>4.9</td><td>0</td><td>1</td><td>1</td></tr><tr class='group-lineb'><td></td><td>f</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 13</td><td>a</td><td>0.3</td><td>2.8</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-lineb'><td></td><td>f</td><td>0</td><td>2</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 12</td><td>a</td><td>-0.8</td><td>1.9</td><td>0</td><td>2</td><td>2</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-3</td><td>0</td><td>0</td><td>1</td><td>1</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 11</td><td>a</td><td>-0.7</td><td>3.3</td><td>0</td><td>1</td><td>2</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-2</td><td>0</td><td>0</td><td>1</td><td>1</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 10</td><td>a</td><td>-1.9</td><td>1.6</td><td>0</td><td>5</td><td>6</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-3</td><td>0</td><td>0</td><td>4</td><td>4</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 9</td><td>a</td><td>-2.6</td><td>-0.9</td><td>0</td><td>5</td><td>5</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-3</td><td>-2</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 8</td><td>a</td><td>-1.8</td><td>1.3</td><td>0</td><td>3</td><td>3</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-3</td><td>-1</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 7</td><td>a</td><td>-2.6</td><td>-0.5</td><td>0</td><td>20</td><td>20</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-4</td><td>-3</td><td>0</td><td>10</td><td>10</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 6</td><td>a</td><td>-2.7</td><td>0.1</td><td>0</td><td>6</td><td>7</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-3</td><td>-2</td><td>0</td><td>7</td><td>7</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 5</td><td>a</td><td>-1.1</td><td>0.9</td><td>0</td><td>4</td><td>4</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-3</td><td>-1</td><td>0</td><td>4</td><td>4</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 4</td><td>a</td><td>-1.1</td><td>2.8</td><td>0</td><td>3</td><td>4</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-1</td><td>0</td><td>0</td><td>1</td><td>1</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 3</td><td>a</td><td>1.7</td><td>4</td><td>0</td><td>1</td><td>1</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-1</td><td>1</td><td>0</td><td>0</td><td>0</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 2</td><td>a</td><td>-1.1</td><td>2.2</td><td>0</td><td>8</td><td>11</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-3</td><td>0</td><td>0</td><td>2</td><td>2</td></tr><tr class='group-linea'><td class='obsdate text-start'>Nov 1</td><td>a</td><td>-3.3</td><td>1.1</td><td>0</td><td>10</td><td>10</td></tr><tr class='group-lineb'><td></td><td>f</td><td>-3</td><td>-1</td><td>0</td><td>2</td><td>2</td></tr></tbody></table></div>			<p class="small">Forecast periods are from 6:00 am through to 6:00 am the following morning. The daily forecast temperatures and precipitation will be recorded for the current day. At the same time the actual temperatures and precipitation will be recorded for the previous day.</p>
+			<p class="small">Observation time is 6:30 am daily. Forecast precipitation updated further at 12:30. Observations for the current month or the last 14 observations, whichever is greater are being displayed. The first observation in the list is always a partial record, current days forecast. It is not displayed or charted.</p>
+			<p class="small">All forecast data is supplied by snow-forecast.com</p>			
+		</div>
+	</div>
+</div>
+<!-- scrollToTop link -->
+<a href="" class="scrollToTop"><img width="48" src="/img/core/snowflake-to-top.png" alt="top"></a>
+<!-- FOOTER -->
+<footer class="container-fluid  mt-5 pb-5 fw-light" id="footer">
+	<div class="container-xxl">
+		<hr class="border border-3 opacity-75">
+		<!-- sponsors -->
+		<div class="row mt-4">
+			<div class="col-12 col-sm-6 text-center text-sm-start ps-4">			
+	        <p class="mb-2">Forecast <span class="">Providers</span></p>
+			  <a href="https://www.snow-forecast.com/resorts/Ski-Smithers/6day/mid" onclick='window.open(this.href); return false;' data-bs-toggle="tooltip" data-bs-placement="top" data-bs-html='true' title="Snow-Forecast.com<br />mid mountain"><img class="forecast-providers d-inline-block mt-2 me-2" alt="sf" src="/img/logos/snow-forecast.png"></a>
+			  <a href="https://www.weatherapi.com/" onclick='window.open(this.href); return false;' data-bs-toggle="tooltip" data-bs-placement="top" title="Weatherapi for Smithers"><img class="forecast-providers d-inline-block mt-2 me-2" alt="wa" src="/img/logos/weatherapi_logo.png"></a>
+			  <a href="https://www.wunderground.com/dashboard/pws/IBCSMITH2" onclick='window.open(this.href); return false;' data-bs-toggle="tooltip" data-bs-placement="top" title="Hudson Bay Mountain"><img class="forecast-providers d-inline-block mt-2 me-2" alt="wu" src="/img/logos/twc-wu.png"></a>			  
+			  <a href="https://weather.gc.ca/en/location/index.html?coords=54.782,-127.166" onclick='window.open(this.href); return false;' data-bs-toggle="tooltip" data-bs-placement="top" title="Environment Canada Smithers"><img class="forecast-providers d-inline-block mt-1" alt="wu" src="/img/logos/ecc-logo.png"></a>			  
+			</div>
+			<div class="col-12 col-sm-6 text-center text-sm-end">
+		        <p class="mt-4 mt-sm-0 mb-2 me-1 me-sm-3">Table100 Don't <span class="">Follow</span></p>
+		        <ul class="nav justify-content-center justify-content-sm-end">
+			 		<!-- Table100 does not do social media -->
+					<li class="mt-2 me-1 me-sm-3"><span class="fa-stack"><i class="fab fa-facebook-f fa-stack-1x"></i><i class="fa fa-ban fa-stack-2x" style="color:#c92a2a"></i></span></li>
+					<li class="mt-2 me-1 me-sm-3"><span class="fa-stack"><i class="fa-brands fa-x-twitter fa-stack-1x"></i><i class="fa fa-ban fa-stack-2x" style="color:#c92a2a"></i></span></li>
+		        	<li class="mt-2 me-1 me-sm-3"><span class="fa-stack"><i class="fab fa-instagram fa-stack-1x"></i><i class="fa fa-ban fa-stack-2x" style="color:#c92a2a"></i></span></li>
+		        </ul>           	
+			</div>
+		</div>
+		<div class="row mt-3">
+			<div class="col text-center hbm-small">
+			<a class="me-2" href="/privacy_policy.php" data-bs-toggle='tooltip' data-bs-html='true' title="Privacy & Terms"><span class="d-inline-block me-1"><i class="fas fa-eye"></i></span><span class="d-inline-block ms-0">Privacy &amp; Terms</span></a>
+			<a class="" href="/sitemap.php" data-bs-toggle='tooltip' data-bs-html='true' title="Site Map"><span class="d-inline-block me-1"><i class="fas fa-sitemap"></i></span><span class="d-inline-block ms-0">Site Map</span></a>
+			<p class="mt-2">also, with a little help from our supporters</p>
+			</div>
+		</div>
+		<div class="row mt-2">
+			<div class="col text-center">
+				<a href="https://smithershomesforsale.ca" data-bs-toggle='tooltip' data-bs-offset='0,7' data-bs-html='true' title="Vanita Des Mazes Remax Smithers<hr class='my-1 py-0' />Homes for Sale - Find your Dream Home" onclick='window.open(this.href); return false;'><img class='supporter d-inline-block align-middle mt-2 me-3' alt='logo' src="/img/sponsors/VanitaDesMazes.png"></a><a href="https://www.trailsnorth.ca/" data-bs-toggle='tooltip' data-bs-offset='0,7' data-bs-html='true' title="Trails North Powersport<hr class='my-1 py-0' />Dealer for POLARIS, HONDA and HUSQVARNA since 1989" onclick='window.open(this.href); return false;'><img class='supporter d-inline-block align-middle mt-2 me-3' alt='logo' src="/img/sponsors/trailsnorth.png"></a><a href="http://smitherssnowmobileassociation.com/" data-bs-toggle='tooltip' data-bs-offset='0,7' data-bs-html='true' title="Smithers Snowmobile Association<hr class='my-1 py-0' />Best Snow on Earth!" onclick='window.open(this.href); return false;'><img class='supporter d-inline-block align-middle mt-2 me-3' alt='logo' src="/img/sponsors/SSA.jpg"></a><a href="https://www.localsupplyco.ca/" data-bs-toggle='tooltip' data-bs-offset='0,7' data-bs-html='true' title="Local Supply Company<hr class='my-1 py-0' />We're local, you know us, we know outdoor products!" onclick='window.open(this.href); return false;'><img class='supporter d-inline-block align-middle mt-2 me-3' alt='logo' src="/img/sponsors/LocalSupply.png"></a><a href="https://smithersbrewing.com/" data-bs-toggle='tooltip' data-bs-offset='0,7' data-bs-html='true' title="Smithers Brewing Co<hr class='my-1 py-0' />A little timber framed brewery in a kick ass town" onclick='window.open(this.href); return false;'><img class='supporter d-inline-block align-middle mt-2 me-3' alt='logo' src="/img/sponsors/SBC_Crest.jpg"></a><a href="https://wmc.rbcwealthmanagement.com/peterson-wealth-management" data-bs-toggle='tooltip' data-bs-offset='0,7' data-bs-html='true' title="RBC Wealth Management<hr class='my-1 py-0' />Shauna Peterson<br />Joscelyn Krauskopf<br />George Whitehead" onclick='window.open(this.href); return false;'><img class='supporter d-inline-block align-middle mt-2 me-3' alt='logo' src="/img/sponsors/RBCWealth.png"></a><a href="https://oscarssports.com" data-bs-toggle='tooltip' data-bs-offset='0,7' data-bs-html='true' title="Oscar's Fly & Tackle Shop<hr class='my-1 py-0' />Your source for fishing gear" onclick='window.open(this.href); return false;'><img class='supporter d-inline-block align-middle mt-2 me-3' alt='logo' src="/img/sponsors/OscarsRetro.jpg"></a><a href="http://www.hudsonbaymountainvillage.com/" data-bs-toggle='tooltip' data-bs-offset='0,7' data-bs-html='true' title="The Estates<hr class='my-1 py-0' />Hudson Bay Mountain Village - Custom Homes and Cabins" onclick='window.open(this.href); return false;'><img class='supporter d-inline-block align-middle mt-2 me-3' alt='logo' src="/img/sponsors/HBMVillage.png"></a>	
+			</div>
+		</div>
+		<div class="row">
+        	<div class="col-12 text-center pb-5">
+						<p class="mt-5">
+						<img src="/img/logos/table100-mountain-logo.png" alt="100" style="width:48px;height:auto;" /><br />
+						&copy; 2026 Table100<br>It's Just Too Much Fun<br />	Est: 1995<br />
+						<img src="/img/logos/sandra-2023.png" alt="100" style="width:80px;height:auto;" /><br />
+						<span class="text-secondary hbm-tiny">2024.5.1-bv5.3.0 [tweaked 2026.10.31-fa-3] | 9:42 pm</span><br />
+						<a href="/wx_cms/index.php" onclick='window.open(this.href); return false;' class="hbm-small">Owner Login<sup><i class='ms-1 fas fa-key fa-xs' style="color:#fb0000"></i></sup></a></p>
+        	</div>
+		</div>
+	</div>
+</footer>
+<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+<script>window.jQuery || document.write('<script src="js/vendor/jquery.slim.min.js"><\/script>')</script>
+<!-- Bootstrap Bundle with Popper -->
+<script src="js/bootstrap530.bundle.min.js" ></script>
+<!-- tables - fix table header row below navbar when window scrolling and disable for print -->
+<script src="js/jquery.floatThead.min.js"></script>
+<script>
+/*Enable tooltips everywhere by their data-bs-toggle attribute*/
+var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+  return new bootstrap.Tooltip(tooltipTriggerEl)
+});
+$(document).ready(function(){
+	/* add the active class to menu item origin */
+	$(".i3").addClass("active");
+	/* animate dropdown menus in navbar */
+	$('.dropdown').on('show.bs.dropdown', function(e){
+	  $(this).find('.dropdown-menu').first().stop(true, true).slideDown(500);
+	});	
+	$('.dropdown').on('hide.bs.dropdown', function(e){
+	  $(this).find('.dropdown-menu').first().stop(true, true).slideUp(500);
+	});
+	/* \\ animate dropdown menus */		
+	/* close nav-bar menu when click on a link but not a dropdown link*/
+	$('.navbar-nav li a.cot').on("click", function() {
+	    console.log("menu clicked");
+	    //$('button.navbar-toggler').click(); // original from stackoverflow
+	    //$('.navbar-toggler').click(); // functions like above
+		$('#navbarMountainWeather').collapse('hide'); // this appears to work ok
+	});	
+	/* close nav-bar menu when clicking outside for small screens */
+	$(document).click(function (e) {  
+	    if($('.collapse').hasClass('show') && !$('nav').is(e.target) && $('nav').has(e.target).length === 0){
+	        $('.navbar-toggler').click()
+	    }
+	});
+	$(window).resize(function(){
+	  	drawTempChart();
+	  	drawPrecipChart();
+	});	
+	/* Scroll to top */
+	//Check to see if the window is top if not then display button
+	$(window).scroll(function(){
+		if ($(this).scrollTop() > 100) {
+			$('.scrollToTop').fadeIn();
+		} else {
+			$('.scrollToTop').fadeOut();
+		}
+	});	
+	//Click event to scroll to top
+	$('.scrollToTop').click(function(){
+		$('html, body').animate({scrollTop : 0},800);
+		return false;
+	});
+	/* \\ Scroll to top */	
+	// fix table header row below navbar when window scrolling and disable for print
+	var $table = $('table.local-fixhead');
+	// turn off floatThead for printing
+	var onPrinting = function () {
+		$table.floatThead('destroy');
+	};
+	// turn on floatThead for screen
+	var onScreen = function () {
+		$table.floatThead({
+		    responsiveContainer: function($table){
+		        return $table.closest('.table-responsive');
+		    },
+   			position: 'auto',
+			top: 65
+		});     		
+	};
+	// WebKit print detection
+	if (window.matchMedia) {
+			var mediaQueryList = window.matchMedia('print');
+			mediaQueryList.addListener(function (mql) {
+   		 	if (mql.matches) {
+        			onPrinting();
+    			} 
+    			else {
+        			onScreen();
+    			}
+			});
+	}
+	// IE print detection
+	window.onbeforeprint = onPrinting;
+	window.onafterprint = onScreen;
+	onScreen();
+	// END fix table header row below navbar when window scrolling and disable for print
+});
+</script>
+</body>
+</html>

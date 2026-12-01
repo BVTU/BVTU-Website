@@ -1,0 +1,202 @@
+# =============================================================================
+# display_sensors.yaml  -  ESPHome package for a 7" (800x480) mountain weather panel
+#
+# Pulls the entities created by mountain_weather.yaml in Home Assistant and
+# draws Nordic temp, HBM mid-mountain temp, 24 h new snow and 7-day snow,
+# with a STALE flag when a source's timestamp is older than the threshold.
+#
+# Use from your device YAML:
+#
+#   packages:
+#     weather: !include display_sensors.yaml
+#
+#   api:                      # required: homeassistant sensors ride on the API
+#     encryption:
+#       key: !secret api_key
+#
+#   display:
+#     - id: weather_display   # must be this id: the package's `!extend` adds the
+#       platform: ...         # lambda + update_interval to YOUR panel block, so
+#       ...                   # pins/driver stay in your device YAML.
+#
+# Reading HA entities needs no extra permission on the ESPHome device; the
+# entity_ids below are the ones mountain_weather.yaml creates.
+# =============================================================================
+
+substitutions:
+  # Minutes before a source is flagged STALE. Per spec, 60 for both.
+  # NOTE for HBM: the site publishes roughly every 30 min and HA polls it every
+  # 30 min (1800 s), so a healthy reading can be up to ~60-65 min old at the
+  # display. If you see brief false STALE flags on HBM, raise this to 75.
+  stale_min_nordic: "60"
+  stale_min_hbm: "60"
+
+  # Data source. Scraper entities (mountain_weather.yaml) by default.
+  # To use Weather Underground (mountain_weather_wu.yaml) for Nordic and the
+  # HBM mid-mountain temperature, swap in the commented values. Snow always
+  # comes from the HBM scraper (WU has no snow-depth data).
+  nordic_temp_entity: sensor.bv_nordic_temperature       # WU: sensor.bv_nordic_wu_temperature
+  nordic_updated_entity: sensor.bv_nordic_updated         # WU: sensor.bv_nordic_wu_updated
+  hbm_temp_entity: sensor.hbm_mid_temperature             # WU: sensor.hbm_mid_wu_temperature
+  hbm_updated_entity: sensor.hbm_updated                  # WU: sensor.hbm_mid_wu_updated
+
+time:
+  - platform: homeassistant
+    id: ha_time
+
+sensor:
+  - platform: homeassistant
+    id: nordic_temp
+    entity_id: ${nordic_temp_entity}
+    internal: true
+  - platform: homeassistant
+    id: hbm_temp
+    entity_id: ${hbm_temp_entity}
+    internal: true
+  - platform: homeassistant
+    id: hbm_snow_24h
+    entity_id: sensor.hbm_snow_24h
+    internal: true
+  - platform: homeassistant
+    id: hbm_snow_7d
+    entity_id: sensor.hbm_snow_7_days
+    internal: true
+  # Optional extras shown in the footer
+  - platform: homeassistant
+    id: hbm_club_temp
+    entity_id: sensor.hbm_ski_club_temperature
+    internal: true
+  - platform: homeassistant
+    id: hbm_pano_temp
+    entity_id: sensor.hbm_top_of_panorama_temperature
+    internal: true
+
+text_sensor:
+  # Timestamp sensors arrive as HA state strings, always UTC ISO 8601,
+  # e.g. "2026-12-01T04:30:00+00:00", or "unavailable"/"unknown".
+  - platform: homeassistant
+    id: nordic_updated
+    entity_id: ${nordic_updated_entity}
+    internal: true
+  - platform: homeassistant
+    id: hbm_updated
+    entity_id: ${hbm_updated_entity}
+    internal: true
+
+font:
+  - file: "gfonts://Roboto@700"
+    id: font_big
+    size: 110
+    glyphs: " -.0123456789°C"
+  - file: "gfonts://Roboto@700"
+    id: font_val
+    size: 72
+    glyphs: " -.0123456789cm"
+  - file: "gfonts://Roboto@500"
+    id: font_label
+    size: 26
+    glyphsets: [GF_Latin_Core]
+  - file: "gfonts://Roboto@400"
+    id: font_small
+    size: 22
+    glyphsets: [GF_Latin_Core]
+
+display:
+  # Extends the display you define in your device YAML (id: weather_display).
+  - id: !extend weather_display
+    update_interval: 30s
+    lambda: |-
+      // ---------- colours / layout ----------
+      const Color BG(10, 14, 20), PANEL(28, 36, 48), TXT(235, 240, 245), DIM(140, 150, 165);
+      const Color SNOW(120, 190, 255), WARN(255, 170, 0), BAD(230, 60, 60);
+      const int W = it.get_width(), H = it.get_height();   // 800 x 480 expected
+      it.fill(BG);
+
+      // ---------- helpers ----------
+      // HA timestamp state (ISO 8601 with offset) -> Unix epoch, 0 if unparseable.
+      auto parse_iso = [](const std::string &s) -> int64_t {
+        int Y, Mo, D, h, mi, se;
+        if (sscanf(s.c_str(), "%4d-%2d-%2dT%2d:%2d:%2d", &Y, &Mo, &D, &h, &mi, &se) != 6) return 0;
+        int off = 0;                                        // offset in minutes; "Z" or none = UTC
+        if (s.size() >= 6) {
+          char sg = s[s.size() - 6];
+          int oh, om;
+          if ((sg == '+' || sg == '-') && s[s.size() - 3] == ':' &&
+              sscanf(s.c_str() + s.size() - 5, "%2d:%2d", &oh, &om) == 2)
+            off = (sg == '-' ? -1 : 1) * (oh * 60 + om);
+        }
+        // days_from_civil (H. Hinnant): no timegm()/TZ dependency on the ESP.
+        int y = Y - (Mo <= 2);
+        int era = (y >= 0 ? y : y - 399) / 400;
+        unsigned yoe = (unsigned) (y - era * 400);
+        unsigned doy = (153 * (Mo + (Mo > 2 ? -3 : 9)) + 2) / 5 + D - 1;
+        unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+        int64_t days = (int64_t) era * 146097 + (int64_t) doe - 719468;
+        return days * 86400 + h * 3600 + mi * 60 + se - (int64_t) off * 60;
+      };
+
+      auto now = id(ha_time).now();
+      const bool clock_ok = now.is_valid();
+
+      // Draws one source's "as of" line plus a STALE / NO DATA badge.
+      auto status_line = [&](int cx, int y, const std::string &iso, int limit_min) {
+        int64_t ep = parse_iso(iso);
+        if (ep == 0) {                                      // unavailable / unknown / garbage
+          it.print(cx, y, id(font_label), BAD, TextAlign::TOP_CENTER, "NO DATA");
+          return;
+        }
+        std::string asof = ESPTime::from_epoch_local((time_t) ep).strftime("as of %H:%M");
+        if (!clock_ok) {                                    // can't judge age without a clock
+          it.print(cx, y, id(font_small), DIM, TextAlign::TOP_CENTER, asof.c_str());
+          return;
+        }
+        int age = (int) ((now.timestamp - ep) / 60);
+        if (age > limit_min) {
+          it.printf(cx, y, id(font_label), WARN, TextAlign::TOP_CENTER, "STALE  %s  (%d min)", asof.c_str(), age);
+        } else {
+          it.print(cx, y, id(font_small), DIM, TextAlign::TOP_CENTER, asof.c_str());
+        }
+      };
+
+      auto big_temp = [&](int cx, int y, float v) {
+        if (std::isnan(v)) it.print(cx, y, id(font_big), DIM, TextAlign::TOP_CENTER, "--");
+        else it.printf(cx, y, id(font_big), TXT, TextAlign::TOP_CENTER, "%.1f°", v);
+      };
+
+      auto snow_tile = [&](int x, int y, int w, int h, const char *label, float v) {
+        it.filled_rectangle(x, y, w, h, PANEL);
+        it.print(x + w / 2, y + 12, id(font_label), DIM, TextAlign::TOP_CENTER, label);
+        if (std::isnan(v)) it.print(x + w / 2, y + 48, id(font_val), DIM, TextAlign::TOP_CENTER, "--");
+        else it.printf(x + w / 2, y + 48, id(font_val), SNOW, TextAlign::TOP_CENTER, "%.0f cm", v);
+      };
+
+      // ---------- header ----------
+      it.print(16, 10, id(font_label), DIM, TextAlign::TOP_LEFT, "MOUNTAIN WEATHER");
+      if (clock_ok) it.strftime(W - 16, 10, id(font_label), DIM, TextAlign::TOP_RIGHT, "%a %b %d  %H:%M", now);
+
+      // ---------- temperatures (top half) ----------
+      const int colw = W / 2, top = 48;
+      it.filled_rectangle(8, top, colw - 12, 236, PANEL);
+      it.filled_rectangle(colw + 4, top, colw - 12, 236, PANEL);
+
+      it.print(colw / 2, top + 10, id(font_label), DIM, TextAlign::TOP_CENTER, "BV NORDIC CENTRE");
+      big_temp(colw / 2, top + 44, id(nordic_temp).state);
+      status_line(colw / 2, top + 196, id(nordic_updated).state, ${stale_min_nordic});
+
+      it.print(colw + colw / 2, top + 10, id(font_label), DIM, TextAlign::TOP_CENTER, "HUDSON BAY MID-MTN");
+      big_temp(colw + colw / 2, top + 44, id(hbm_temp).state);
+      status_line(colw + colw / 2, top + 196, id(hbm_updated).state, ${stale_min_hbm});
+
+      // ---------- snow (bottom) ----------
+      const int sy = top + 248, sh = 150;
+      snow_tile(8, sy, colw - 12, sh, "NEW SNOW 24 H", id(hbm_snow_24h).state);
+      snow_tile(colw + 4, sy, colw - 12, sh, "LAST 7 DAYS", id(hbm_snow_7d).state);
+
+      // ---------- footer: other HBM stations ----------
+      char club[12], pano[12];
+      if (std::isnan(id(hbm_club_temp).state)) snprintf(club, sizeof club, "--");
+      else snprintf(club, sizeof club, "%.1f°", id(hbm_club_temp).state);
+      if (std::isnan(id(hbm_pano_temp).state)) snprintf(pano, sizeof pano, "--");
+      else snprintf(pano, sizeof pano, "%.1f°", id(hbm_pano_temp).state);
+      it.printf(W / 2, H - 30, id(font_small), DIM, TextAlign::TOP_CENTER,
+                "Ski & Board Club %s    Top of Panorama %s", club, pano);

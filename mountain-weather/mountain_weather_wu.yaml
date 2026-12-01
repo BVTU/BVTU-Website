@@ -1,0 +1,134 @@
+# =============================================================================
+# mountain_weather_wu.yaml  -  Home Assistant package (ALTERNATE SOURCE)
+# Weather Underground PWS API for the two stations behind the scraped sites:
+#   IBRITISH452 = Bulkley Valley Nordic Centre (elev 907 m)   -> bvnordic.ca box
+#   IBCSMITH2   = Hudson Bay Mountain mid-mountain (1500 m)   -> HBM main station
+# Both identities confirmed 2026-11-30 21:30-21:44 by matching live readings.
+#
+# What this does NOT replace: HBM snow (24 h, 7 day, season), Ski & Board Club,
+# Top of Panorama and Skyline Chair. WU has no snow-depth fields, and those
+# stations are not on WU. Keep mountain_weather.yaml loaded for those.
+#
+# Entity IDs are distinct (…_wu_…) so this can run ALONGSIDE the scraper for
+# cross-checking. To switch the display over, change the entity substitutions at
+# the top of display_sensors.yaml; nothing else needs editing. Once happy, you
+# can delete the Nordic resource block from mountain_weather.yaml.
+#
+# secrets.yaml (whole URL incl. key, so the key never appears in this file):
+#   wu_nordic_url: "https://api.weather.com/v2/pws/observations/current?stationId=IBRITISH452&format=json&units=m&numericPrecision=decimal&apiKey=YOUR_KEY"
+#   wu_hbm_url:    "https://api.weather.com/v2/pws/observations/current?stationId=IBCSMITH2&format=json&units=m&numericPrecision=decimal&apiKey=YOUR_KEY"
+#
+#   Keep &numericPrecision=decimal: without it the API rounds temps to whole
+#   degrees. units=m gives °C, km/h, mm, hPa under the "metric" object.
+#
+# Rate limits: a PWS-owner key allows 1500 calls/day and 30/min. Two stations
+# at 600 s = 288 calls/day, leaving plenty of headroom if the club uses the key
+# elsewhere. Don't go below ~300 s; stations only upload every ~5 min anyway.
+#
+# Failure behaviour matches the scraper: the API returns HTTP 204 with an empty
+# body when a station is offline, and an error JSON on a bad key. In every such
+# case value_json is missing or has no observations[0].metric.<field>, the
+# availability template returns false, and the sensor goes `unavailable`.
+# The availability chains use `is defined` / `and` short-circuits on purpose:
+# HA renders availability in strict mode, and a template ERROR there would mark
+# the sensor AVAILABLE.
+#
+# Note on precipitation: WU `precipTotal` is "since local midnight", not a
+# rolling 24 h like the bvnordic.ca box, so it is a separate sensor name.
+# =============================================================================
+
+rest:
+  # ---------------------------------------------------------------------------
+  # BV Nordic Centre  -  IBRITISH452
+  # ---------------------------------------------------------------------------
+  - resource: !secret wu_nordic_url
+    scan_interval: 600
+    timeout: 30
+    sensor:
+      - name: "BV Nordic WU Temperature"
+        unique_id: bv_nordic_wu_temperature
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        availability: >-
+          {{ value_json is defined and value_json.observations is defined and value_json.observations | count > 0
+             and value_json.observations[0].metric is defined and value_json.observations[0].metric.temp is number }}
+        value_template: "{{ value_json.observations[0].metric.temp }}"
+      - name: "BV Nordic WU Wind Average"
+        unique_id: bv_nordic_wu_wind_avg
+        device_class: wind_speed
+        state_class: measurement
+        unit_of_measurement: "km/h"
+        availability: >-
+          {{ value_json is defined and value_json.observations is defined and value_json.observations | count > 0
+             and value_json.observations[0].metric is defined and value_json.observations[0].metric.windSpeed is number }}
+        value_template: "{{ value_json.observations[0].metric.windSpeed }}"
+      - name: "BV Nordic WU Wind Gust"
+        unique_id: bv_nordic_wu_wind_gust
+        device_class: wind_speed
+        state_class: measurement
+        unit_of_measurement: "km/h"
+        availability: >-
+          {{ value_json is defined and value_json.observations is defined and value_json.observations | count > 0
+             and value_json.observations[0].metric is defined and value_json.observations[0].metric.windGust is number }}
+        value_template: "{{ value_json.observations[0].metric.windGust }}"
+      - name: "BV Nordic WU Precipitation Today"
+        unique_id: bv_nordic_wu_precip_today
+        device_class: precipitation
+        state_class: measurement
+        unit_of_measurement: "mm"
+        availability: >-
+          {{ value_json is defined and value_json.observations is defined and value_json.observations | count > 0
+             and value_json.observations[0].metric is defined and value_json.observations[0].metric.precipTotal is number }}
+        value_template: "{{ value_json.observations[0].metric.precipTotal }}"
+      - name: "BV Nordic WU Updated"
+        unique_id: bv_nordic_wu_updated
+        device_class: timestamp
+        availability: >-
+          {{ value_json is defined and value_json.observations is defined and value_json.observations | count > 0
+             and value_json.observations[0].obsTimeUtc is string
+             and as_datetime(value_json.observations[0].obsTimeUtc, none) is not none }}
+        value_template: "{{ as_datetime(value_json.observations[0].obsTimeUtc).isoformat() }}"
+
+  # ---------------------------------------------------------------------------
+  # Hudson Bay Mountain mid-mountain  -  IBCSMITH2
+  # ---------------------------------------------------------------------------
+  - resource: !secret wu_hbm_url
+    scan_interval: 600
+    timeout: 30
+    sensor:
+      - name: "HBM Mid WU Temperature"
+        unique_id: hbm_mid_wu_temperature
+        device_class: temperature
+        state_class: measurement
+        unit_of_measurement: "°C"
+        availability: >-
+          {{ value_json is defined and value_json.observations is defined and value_json.observations | count > 0
+             and value_json.observations[0].metric is defined and value_json.observations[0].metric.temp is number }}
+        value_template: "{{ value_json.observations[0].metric.temp }}"
+      - name: "HBM Mid WU Wind Speed"
+        unique_id: hbm_mid_wu_wind_speed
+        device_class: wind_speed
+        state_class: measurement
+        unit_of_measurement: "km/h"
+        availability: >-
+          {{ value_json is defined and value_json.observations is defined and value_json.observations | count > 0
+             and value_json.observations[0].metric is defined and value_json.observations[0].metric.windSpeed is number }}
+        value_template: "{{ value_json.observations[0].metric.windSpeed }}"
+      - name: "HBM Mid WU Wind Gust"
+        unique_id: hbm_mid_wu_wind_gust
+        device_class: wind_speed
+        state_class: measurement
+        unit_of_measurement: "km/h"
+        availability: >-
+          {{ value_json is defined and value_json.observations is defined and value_json.observations | count > 0
+             and value_json.observations[0].metric is defined and value_json.observations[0].metric.windGust is number }}
+        value_template: "{{ value_json.observations[0].metric.windGust }}"
+      - name: "HBM Mid WU Updated"
+        unique_id: hbm_mid_wu_updated
+        device_class: timestamp
+        availability: >-
+          {{ value_json is defined and value_json.observations is defined and value_json.observations | count > 0
+             and value_json.observations[0].obsTimeUtc is string
+             and as_datetime(value_json.observations[0].obsTimeUtc, none) is not none }}
+        value_template: "{{ as_datetime(value_json.observations[0].obsTimeUtc).isoformat() }}"

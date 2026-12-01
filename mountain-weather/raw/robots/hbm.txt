@@ -1,0 +1,13 @@
+User-agent: AspiegelBot
+Disallow: /
+
+User-agent: AspiegelBot mobile
+Disallow: /
+
+User-agent: petalbot
+Disallow: /
+
+User-agent: petal bot
+Disallow: /
+
+Sitemap: https://hudsonbaymountainweather.com/sitemap.xml
