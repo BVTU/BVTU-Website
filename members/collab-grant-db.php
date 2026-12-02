@@ -1718,19 +1718,23 @@ function cgUnbilledDays(array $g, array $lines, array $people, &$error = null): 
         if (trim((string)$l['person']) === '' && $l['amount'] !== null) return 0.0;
     }
     $weights = cgAppDateWeights($g);
+    $offDate = $weights ? min($weights) : 1.0;
     $imports = null;
     $left = 0.0;
     foreach ($people as $person) {
         $pk = cgNameKey($person);
         $invs = [];
         $costed = false;   // an amount at all, with or without an invoice number ($0 counts)
+        $noNum  = false;   // an amount typed in with no invoice number
         foreach ($lines as $l) {
             if ($l['amount'] === null || cgNameKey((string)$l['person']) !== $pk) continue;
             $costed = true;
-            $invs = array_merge($invs, cgLineInvoices($l));
+            $n = cgLineInvoices($l);
+            if (!$n) $noNum = true;
+            $invs = array_merge($invs, $n);
         }
         if (!$costed) { $left += $days; continue; }
-        if (!$invs) continue;   // typed in with no number: the full cost
+        if ($noNum) continue;   // typed in with no number: the full cost
         if ($imports === null) {
             $imports = cgInvoiceImportsFor((int)$g['id'], $failed);
             // Unknown which days are billed: estimate them all, and say so.
@@ -1742,7 +1746,9 @@ function cgUnbilledDays(array $g, array $lines, array $people, &$error = null): 
         foreach (array_keys($imports) as $k) {
             [$kp, $ki, $kd] = array_pad(explode('|', $k, 3), 3, '');
             if ($kp !== $pk || !in_array($ki, $invs, true)) continue;
-            $billed[$kd] = $weights[$kd] ?? 1.0;
+            // The reader may match an absence on a nearby date. Its part is
+            // then unknown; the smallest on the grant errs toward less left.
+            $billed[$kd] = $weights[$kd] ?? $offDate;
             $saved[$ki] = true;
         }
         // Any number typed in by hand: which days it covers is unknown, so
