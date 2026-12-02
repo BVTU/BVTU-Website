@@ -193,17 +193,19 @@ function cgInvNameScore(string $invoice, string $grant): array {
 // cgEnsureInvoiceImports() lives in collab-grant-db.php, so every page that
 // edits a grant can keep these records in step, not only this one.
 
-/** Saved absences of one grant: "personkey|invoice|Y-m-d" => true. */
-function cgInvoiceImportsFor(int $appId): array {
+/** Saved absences of one grant: "personkey|invoice|Y-m-d" => true.
+ *  $failed is set when they could not be read, which an empty list cannot say. */
+function cgInvoiceImportsFor(int $appId, &$failed = null): array {
     $out = [];
-    if (!cgEnsureInvoiceImports()) return $out;
+    $failed = false;
+    if (!cgEnsureInvoiceImports()) { $failed = true; return $out; }
     try {
         $st = getDB()->prepare("SELECT person_key, invoice_number, absence_date FROM collab_grant_invoice_imports WHERE app_id=?");
         $st->execute([$appId]);
         foreach ($st->fetchAll() as $r) {
             $out[$r['person_key'] . '|' . $r['invoice_number'] . '|' . $r['absence_date']] = true;
         }
-    } catch (\Exception $e) { error_log('cgInvoiceImportsFor: ' . $e->getMessage()); }
+    } catch (\Exception $e) { $failed = true; error_log('cgInvoiceImportsFor: ' . $e->getMessage()); }
     return $out;
 }
 

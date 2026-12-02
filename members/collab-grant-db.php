@@ -1687,7 +1687,8 @@ function cgYearSpend(int $year, float $rate): array {
             $out['pending_days'] += $days * count($people);
             continue;
         }
-        $out['est_days'] += cgUnbilledDays($g, $lines[(int)$g['id']] ?? [], $people);
+        $out['est_days'] += cgUnbilledDays($g, $lines[(int)$g['id']] ?? [], $people, $impErr);
+        if ($impErr) $out['error'] = true;
     }
     $out['est_days']     = round($out['est_days'], 2);
     $out['pending_days'] = round($out['pending_days'], 2);
@@ -1704,9 +1705,12 @@ function cgYearSpend(int $year, float $rate): array {
  * it saved — one of three days on the invoice leaves two to estimate, or the
  * fund would read richer than it is. An amount typed in by hand (no saved
  * absences behind it), or one for the grant as a whole, is taken as the full
- * cost: nothing says which days it covers.
+ * cost: nothing says which days it covers. So is a row mixing the two — any
+ * invoice number on it with no saved absences was typed in. $error is set
+ * when the saved absences could not be read.
  */
-function cgUnbilledDays(array $g, array $lines, array $people): float {
+function cgUnbilledDays(array $g, array $lines, array $people, &$error = null): float {
+    $error = false;
     require_once __DIR__ . '/collab-invoice-read.php';   // cgInvoiceImportsFor(), cgLineInvoices()
     $days = cgEffectiveDays($g);
     foreach ($lines as $l) {
@@ -1727,14 +1731,23 @@ function cgUnbilledDays(array $g, array $lines, array $people): float {
         }
         if (!$costed) { $left += $days; continue; }
         if (!$invs) continue;   // typed in with no number: the full cost
-        if ($imports === null) $imports = cgInvoiceImportsFor((int)$g['id']);
+        if ($imports === null) {
+            $imports = cgInvoiceImportsFor((int)$g['id'], $failed);
+            // Unknown which days are billed: estimate them all, and say so.
+            if ($failed) { $error = true; return $days * count($people); }
+        }
         // Saved absences still on this person's costed row, by date.
         $billed = [];
+        $saved  = [];   // invoice numbers the reader saved absences under
         foreach (array_keys($imports) as $k) {
             [$kp, $ki, $kd] = array_pad(explode('|', $k, 3), 3, '');
-            if ($kp === $pk && in_array($ki, $invs, true)) $billed[$kd] = $weights[$kd] ?? 1.0;
+            if ($kp !== $pk || !in_array($ki, $invs, true)) continue;
+            $billed[$kd] = $weights[$kd] ?? 1.0;
+            $saved[$ki] = true;
         }
-        if (!$billed) continue;   // typed by hand: taken as the full cost
+        // Any number typed in by hand: which days it covers is unknown, so
+        // the row is taken as the full cost.
+        if (count($saved) < count(array_unique($invs))) continue;
         $left += max(0.0, $days - cgSumParts($billed));
     }
     return round($left, 2);
