@@ -81,6 +81,8 @@ function bvtuNavSections(): array {
                      'desc'  => 'Pacific Blue Cross — what is covered, and how to claim'],
                     ['label' => 'Life Insurance', 'url' => 'life-insurance.php',
                      'desc'  => 'Your coverage, beneficiaries and conversion rights'],
+                    ['label' => 'EFAP &amp; Mental Health', 'url' => 'efap.php',
+                     'desc'  => 'Free, confidential counselling for you and your family'],
                     ['label' => 'Student Loan Forgiveness', 'url' => 'loan-forgiveness.php',
                      'desc'  => 'Up to $30,000 forgiven for teaching in the north'],
                 ]],
