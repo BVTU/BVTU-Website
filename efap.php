@@ -59,13 +59,13 @@ $member   = $loggedIn ? getMember() : null;
           <div class="member-page-card-arrow">View guide (PDF) →</div>
         </a>
 
-        <a href="https://bctf.ca/member-services/health-and-wellness" target="_blank" rel="noopener" class="member-page-card">
+        <a href="https://www.bctf.ca/topics/services-information/wellness/apply-or-refer-someone-to-the-health-and-wellness-program" target="_blank" rel="noopener" class="member-page-card">
           <div class="member-page-card-icon">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
           </div>
-          <h3>Mental Health Resources</h3>
-          <p>Support programs and crisis resources for teacher well-being.</p>
-          <div class="member-page-card-arrow">View resources →</div>
+          <h3>BCTF Health and Wellness</h3>
+          <p>BCTF program that supports teachers through illness or injury and back to work.</p>
+          <div class="member-page-card-arrow">Visit BCTF →</div>
         </a>
 
       </div>
