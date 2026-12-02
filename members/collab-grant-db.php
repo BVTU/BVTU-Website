@@ -1719,11 +1719,14 @@ function cgUnbilledDays(array $g, array $lines, array $people): float {
     foreach ($people as $person) {
         $pk = cgNameKey($person);
         $invs = [];
+        $costed = false;   // an amount at all, with or without an invoice number ($0 counts)
         foreach ($lines as $l) {
             if ($l['amount'] === null || cgNameKey((string)$l['person']) !== $pk) continue;
+            $costed = true;
             $invs = array_merge($invs, cgLineInvoices($l));
         }
-        if (!$invs) { $left += $days; continue; }
+        if (!$costed) { $left += $days; continue; }
+        if (!$invs) continue;   // typed in with no number: the full cost
         if ($imports === null) $imports = cgInvoiceImportsFor((int)$g['id']);
         // Saved absences still on this person's costed row, by date.
         $billed = [];
