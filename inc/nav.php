@@ -81,7 +81,7 @@ function bvtuNavSections(): array {
                      'desc'  => 'Pacific Blue Cross — what is covered, and how to claim'],
                     ['label' => 'Life Insurance', 'url' => 'life-insurance.php',
                      'desc'  => 'Your coverage, beneficiaries and conversion rights'],
-                    ['label' => 'EFAP &amp; Mental Health', 'url' => 'efap.php',
+                    ['label' => 'Counselling &amp; Mental Health', 'url' => 'efap.php',
                      'desc'  => 'Free, confidential counselling for you and your family'],
                     ['label' => 'BCTF Health and Wellness',
                      'url'   => 'https://www.bctf.ca/topics/services-information/wellness/apply-or-refer-someone-to-the-health-and-wellness-program',

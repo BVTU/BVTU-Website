@@ -9,8 +9,8 @@ $member   = $loggedIn ? getMember() : null;
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="site-root" content="">
-  <title>EFAP &amp; Mental Health — Bulkley Valley Teachers' Union</title>
-  <meta name="description" content="BVTU health and safety resources — the Employee and Family Assistance Program (EFAP) and mental health support.">
+  <title>Counselling &amp; Mental Health — Bulkley Valley Teachers' Union</title>
+  <meta name="description" content="Free, confidential counselling through the Employee and Family Assistance Program, and BCTF health and disability support for SD54 teachers.">
   <link rel="stylesheet" href="css/style.css?v=<?= @filemtime(__DIR__ . '/css/style.css') ?>">
   <link rel="icon" href="favicon.ico">
 </head>
@@ -20,7 +20,7 @@ $member   = $loggedIn ? getMember() : null;
 
   <section class="page-hero">
     <div class="container">
-      <h1>EFAP &amp; Mental Health</h1>
+      <h1>Counselling &amp; Mental Health</h1>
       <p>Free, confidential counselling for you and your family, and where to find more support.</p>
     </div>
   </section>
@@ -45,8 +45,8 @@ $member   = $loggedIn ? getMember() : null;
           <div class="member-page-card-icon">
             <svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
           </div>
-          <h3>EFAP Portal</h3>
-          <p>Access the Employee Assistance Program portal — free, confidential counselling and support available 24/7 for you and your family.</p>
+          <h3>Employee &amp; Family Assistance Program</h3>
+          <p>Free, confidential counselling and support, 24/7, for you and your family.</p>
           <div class="member-page-card-arrow">Open Lifeworks →</div>
         </a>
 
@@ -54,7 +54,7 @@ $member   = $loggedIn ? getMember() : null;
           <div class="member-page-card-icon">
             <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
           </div>
-          <h3>Understanding Your EFAP</h3>
+          <h3>How the Assistance Program Works</h3>
           <p>SD54 guide to your Employee Assistance Program — what's covered, how to access it, and what to expect.</p>
           <div class="member-page-card-arrow">View guide (PDF) →</div>
         </a>

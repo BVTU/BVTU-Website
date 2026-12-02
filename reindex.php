@@ -594,8 +594,8 @@ $records = [
     [
         'objectID'    => 'page_efap',
         'type'        => 'page',
-        'title'       => 'EFAP & Mental Health',
-        'description' => 'The Employee and Family Assistance Program (EFAP) and mental health support for SD54 teachers.',
+        'title'       => 'Counselling & Mental Health',
+        'description' => 'Free, confidential counselling through the Employee and Family Assistance Program, and BCTF health and disability support for SD54 teachers.',
         'content'     => 'EFAP EAP employee family assistance program Lifeworks counselling confidential 24/7 mental health wellness well-being crisis support salary indemnity plan SIP disability sick leave long term short term',
         'url'         => $baseUrl . '/efap.php',
         'priority'    => 7,
