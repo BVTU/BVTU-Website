@@ -1687,15 +1687,54 @@ function cgYearSpend(int $year, float $rate): array {
             $out['pending_days'] += $days * count($people);
             continue;
         }
-        // Whoever already has an amount is in 'invoiced'; the rest are estimated.
-        [$costed, $n] = cgCostedCount($lines[(int)$g['id']] ?? [], $people);
-        $out['est_days'] += $days * max(0, $n - $costed);
+        $out['est_days'] += cgUnbilledDays($g, $lines[(int)$g['id']] ?? [], $people);
     }
     $out['est_days']     = round($out['est_days'], 2);
     $out['pending_days'] = round($out['pending_days'], 2);
     $out['estimated']    = round($out['est_days'] * $rate, 2);
     $out['pending']      = round($out['pending_days'] * $rate, 2);
     return $out;
+}
+
+/**
+ * Person-days on an approved grant the district has not billed yet.
+ *
+ * A teacher with no amount is unbilled for all the grant's days. A teacher
+ * with an amount the invoice reader saved is billed only for the absence dates
+ * it saved — one of three days on the invoice leaves two to estimate, or the
+ * fund would read richer than it is. An amount typed in by hand (no saved
+ * absences behind it), or one for the grant as a whole, is taken as the full
+ * cost: nothing says which days it covers.
+ */
+function cgUnbilledDays(array $g, array $lines, array $people): float {
+    require_once __DIR__ . '/collab-invoice-read.php';   // cgInvoiceImportsFor(), cgLineInvoices()
+    $days = cgEffectiveDays($g);
+    foreach ($lines as $l) {
+        if (!empty($l['unread'])) return $days * count($people);   // nothing known
+        if (trim((string)$l['person']) === '' && $l['amount'] !== null) return 0.0;
+    }
+    $weights = cgAppDateWeights($g);
+    $imports = null;
+    $left = 0.0;
+    foreach ($people as $person) {
+        $pk = cgNameKey($person);
+        $invs = [];
+        foreach ($lines as $l) {
+            if ($l['amount'] === null || cgNameKey((string)$l['person']) !== $pk) continue;
+            $invs = array_merge($invs, cgLineInvoices($l));
+        }
+        if (!$invs) { $left += $days; continue; }
+        if ($imports === null) $imports = cgInvoiceImportsFor((int)$g['id']);
+        // Saved absences still on this person's costed row, by date.
+        $billed = [];
+        foreach (array_keys($imports) as $k) {
+            [$kp, $ki, $kd] = array_pad(explode('|', $k, 3), 3, '');
+            if ($kp === $pk && in_array($ki, $invs, true)) $billed[$kd] = $weights[$kd] ?? 1.0;
+        }
+        if (!$billed) continue;   // typed by hand: taken as the full cost
+        $left += max(0.0, $days - cgSumParts($billed));
+    }
+    return round($left, 2);
 }
 
 /**
