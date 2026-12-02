@@ -1773,8 +1773,6 @@ $totalDaysApproved = $personDays['approved'];
       .cg-fund { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:1rem; }
       .cg-fund .summary-card { border-color:#ddd6fe; }
       .cg-fund .summary-card .val { color:#5b21b6; }
-      .cg-fund-split { display:flex; flex-direction:column; gap:.1rem; margin-top:.35rem;
-                       font-size:.74rem; color:var(--gray-600); }
       .cg-fund .summary-card.is-out { border-color:#fca5a5; background:#fef2f2; }
       .cg-fund .summary-card.is-out .val { color:#991b1b; }
       .cg-fund .summary-card.is-low { border-color:#fcd34d; background:#fffbeb; }
@@ -1891,13 +1889,8 @@ $totalDaysApproved = $personDays['approved'];
         </div>
         <div class="summary-card">
           <div class="val">≈ $<?= number_format($fund['spent'], 2) ?></div>
+          <?php // The total only: what is invoiced is on the year's Release cost card below. ?>
           <div class="lbl">Spent since <?= $fSince ?></div>
-          <?php if ($fund['estimated'] > 0): // the two parts, so the ≈ is explained by the figures ?>
-            <div class="cg-fund-split">
-              <span>$<?= number_format($fund['invoiced'], 2) ?> invoiced</span>
-              <span title="At $<?= number_format($fRate, 2) ?> a TTOC day.">$<?= number_format($fund['estimated'], 2) ?> for <?= cgDaysWord($fund['est_days']) ?> not yet invoiced</span>
-            </div>
-          <?php endif; ?>
         </div>
         <?php if ($fund['pending'] > 0):
           $fAfter = $fund['remaining'] - $fund['pending']; ?>
