@@ -1761,13 +1761,23 @@ $totalDaysApproved = $personDays['approved'];
                 border-bottom:1px dotted var(--border); }
 
       /* The fund: what is left of the money set aside, as dollars and days. */
-      .cg-fund { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));
-                 gap:1rem; margin-bottom:1rem; }
+      /* Set apart from the year's real figures: its own tint, a dashed edge
+         and an "Estimate" tag, so nobody reads it as the books. */
+      .cg-est { background:#f5f3ff; border:1.5px dashed #c4b5fd; border-radius:var(--radius);
+                padding:.8rem 1rem 1rem; margin-bottom:1.5rem; }
+      .cg-est-head { display:flex; align-items:center; gap:.55rem; margin-bottom:.7rem;
+                     font-size:.82rem; font-weight:700; color:#5b21b6; }
+      .cg-est-tag { background:#ede9fe; color:#5b21b6; border:1px solid #c4b5fd; border-radius:999px;
+                    padding:.05rem .55rem; font-size:.68rem; font-weight:800; letter-spacing:.06em;
+                    text-transform:uppercase; }
+      .cg-fund { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:1rem; }
+      .cg-fund .summary-card { border-color:#ddd6fe; }
+      .cg-fund .summary-card .val { color:#5b21b6; }
       .cg-fund .summary-card.is-out { border-color:#fca5a5; background:#fef2f2; }
       .cg-fund .summary-card.is-out .val { color:#991b1b; }
       .cg-fund .summary-card.is-low { border-color:#fcd34d; background:#fffbeb; }
       .cg-fund .summary-card.is-low .val { color:#92400e; }
-      .cg-fund-set { margin:-.4rem 0 1.5rem; font-size:.82rem; color:var(--gray-500); }
+      .cg-fund-set { margin:.7rem 0 0; font-size:.82rem; color:var(--gray-500); }
       .cg-fund-set > summary { cursor:pointer; color:var(--gray-600); width:fit-content; }
       .cg-fund-set form { display:flex; flex-wrap:wrap; gap:.8rem; align-items:flex-end; margin-top:.6rem; }
       .cg-fund-set label { display:flex; flex-direction:column; gap:.2rem; font-weight:600; color:var(--gray-700); }
@@ -1846,6 +1856,8 @@ $totalDaysApproved = $personDays['approved'];
        * of today, whichever year is being viewed. */
       $fund = cgFundStatus();
     ?>
+    <section class="cg-est" aria-label="Collaboration Grant fund estimate">
+      <div class="cg-est-head"><span class="cg-est-tag">Estimate</span> Collaboration Grant fund</div>
     <?php if ($fund === null): ?>
       <div class="cg-fund"><div class="summary-card">
         <div class="val" style="color:#991b1b;font-size:1rem;">unavailable</div>
@@ -1866,7 +1878,7 @@ $totalDaysApproved = $personDays['approved'];
             <div class="lbl">Fund spent<?php if ($fund['remaining'] < 0): ?> ·
               <strong>over by $<?= number_format(-$fund['remaining'], 2) ?></strong><?php endif; ?></div>
           <?php else: ?>
-            <div class="val">$<?= number_format($fund['remaining'], 2) ?></div>
+            <div class="val">≈ $<?= number_format($fund['remaining'], 2) ?></div>
             <div class="lbl">Fund left<?php if (!empty($fund['error'])): ?><span class="cg-sub"
                 style="color:#991b1b;" title="Some invoice lines could not be read, so this may be off.">
                 · incomplete</span><?php endif; ?></div>
@@ -1879,7 +1891,7 @@ $totalDaysApproved = $personDays['approved'];
               · ≈ <?= $fGrants ?> grant<?= $fGrants === 1 ? '' : 's' ?></span></div>
         </div>
         <div class="summary-card">
-          <div class="val">$<?= number_format($fund['spent'], 2) ?></div>
+          <div class="val">≈ $<?= number_format($fund['spent'], 2) ?></div>
           <div class="lbl">Spent since <?= $fSince ?><?php if ($fund['estimated'] > 0): ?><span class="cg-sub"
               title="$<?= number_format($fund['invoiced'], 2) ?> invoiced. $<?= number_format($fund['estimated'], 2) ?> estimated: <?= cgDaysWord($fund['est_days']) ?> approved but not yet invoiced, at $<?= number_format($fRate, 2) ?> a day.">
               · $<?= number_format($fund['estimated'], 0) ?> estimated</span><?php endif; ?></div>
@@ -1887,7 +1899,7 @@ $totalDaysApproved = $personDays['approved'];
         <?php if ($fund['pending'] > 0):
           $fAfter = $fund['remaining'] - $fund['pending']; ?>
           <div class="summary-card<?= $fAfter < 0 && !$fOut ? ' is-low' : '' ?>">
-            <div class="val">$<?= number_format($fund['pending'], 2) ?></div>
+            <div class="val">≈ $<?= number_format($fund['pending'], 2) ?></div>
             <div class="lbl">Pending<span class="cg-sub"
                 title="<?= cgDaysWord($fund['pending_days']) ?> awaiting a decision, at $<?= number_format($fRate, 2) ?> a day.">
                 · <?= $fAfter < 0 ? 'over by $' . number_format(-$fAfter, 0) . ' if approved'
@@ -1916,6 +1928,7 @@ $totalDaysApproved = $personDays['approved'];
       </details>
       <?php endif; ?>
     <?php endif; ?>
+    </section>
 
     <?php $rc = cgYearReleaseCost($year); ?>
     <?php // Three figures, not five. "Total applications" and "Approved" are both
