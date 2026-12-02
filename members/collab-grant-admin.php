@@ -1773,6 +1773,8 @@ $totalDaysApproved = $personDays['approved'];
       .cg-fund { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:1rem; }
       .cg-fund .summary-card { border-color:#ddd6fe; }
       .cg-fund .summary-card .val { color:#5b21b6; }
+      .cg-fund-split { display:flex; flex-direction:column; gap:.1rem; margin-top:.35rem;
+                       font-size:.74rem; color:var(--gray-600); }
       .cg-fund .summary-card.is-out { border-color:#fca5a5; background:#fef2f2; }
       .cg-fund .summary-card.is-out .val { color:#991b1b; }
       .cg-fund .summary-card.is-low { border-color:#fcd34d; background:#fffbeb; }
@@ -1869,7 +1871,6 @@ $totalDaysApproved = $personDays['approved'];
       // Low: less than one more grant — two teachers for the full three days.
       $fLow   = !$fOut && $fund['days_left'] < 2 * CG_DAY_CAP;
       $fSince = 'Sep ' . $fund['from_year'];
-      $fGrants = intdiv($fund['days_left'], 2 * CG_DAY_CAP);
     ?>
       <div class="cg-fund">
         <div class="summary-card<?= $fOut ? ' is-out' : ($fLow ? ' is-low' : '') ?>">
@@ -1886,15 +1887,17 @@ $totalDaysApproved = $personDays['approved'];
         </div>
         <div class="summary-card<?= $fOut ? ' is-out' : ($fLow ? ' is-low' : '') ?>">
           <div class="val">≈ <?= (int)$fund['days_left'] ?></div>
-          <div class="lbl">Teacher days left<span class="cg-sub"
-              title="At $<?= number_format($fRate, 2) ?> a TTOC day. A grant releases two teachers for up to <?= CG_DAY_CAP ?> days each.">
-              · ≈ <?= $fGrants ?> grant<?= $fGrants === 1 ? '' : 's' ?></span></div>
+          <div class="lbl" title="At $<?= number_format($fRate, 2) ?> a TTOC day.">Teacher days left</div>
         </div>
         <div class="summary-card">
           <div class="val">≈ $<?= number_format($fund['spent'], 2) ?></div>
-          <div class="lbl">Spent since <?= $fSince ?><?php if ($fund['estimated'] > 0): ?><span class="cg-sub"
-              title="$<?= number_format($fund['invoiced'], 2) ?> invoiced. $<?= number_format($fund['estimated'], 2) ?> estimated: <?= cgDaysWord($fund['est_days']) ?> approved but not yet invoiced, at $<?= number_format($fRate, 2) ?> a day.">
-              · $<?= number_format($fund['estimated'], 0) ?> estimated</span><?php endif; ?></div>
+          <div class="lbl">Spent since <?= $fSince ?></div>
+          <?php if ($fund['estimated'] > 0): // the two parts, so the ≈ is explained by the figures ?>
+            <div class="cg-fund-split">
+              <span>$<?= number_format($fund['invoiced'], 2) ?> invoiced</span>
+              <span title="At $<?= number_format($fRate, 2) ?> a TTOC day.">$<?= number_format($fund['estimated'], 2) ?> for <?= cgDaysWord($fund['est_days']) ?> not yet invoiced</span>
+            </div>
+          <?php endif; ?>
         </div>
         <?php if ($fund['pending'] > 0):
           $fAfter = $fund['remaining'] - $fund['pending']; ?>
