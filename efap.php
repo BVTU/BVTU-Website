@@ -68,6 +68,15 @@ $member   = $loggedIn ? getMember() : null;
           <div class="member-page-card-arrow">Visit BCTF →</div>
         </a>
 
+        <a href="https://www.bctf.ca/topics/services-information/benefits/salary-indemnity-plan" target="_blank" rel="noopener" class="member-page-card">
+          <div class="member-page-card-icon">
+            <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+          </div>
+          <h3>Salary Indemnity Plan</h3>
+          <p>BCTF short- and long-term disability pay once your sick leave runs out.</p>
+          <div class="member-page-card-arrow">Visit BCTF →</div>
+        </a>
+
       </div>
 
     </div>
