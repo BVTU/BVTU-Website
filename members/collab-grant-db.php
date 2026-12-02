@@ -1567,6 +1567,158 @@ function cgYearReleaseCost(int $year): array {
     return $out;
 }
 
+// ── The fund: what is left, and how many teacher days that buys ──────────────
+//
+// The Collaboration Grant is not a yearly budget. It is one pot of money set
+// aside once ($40,000), drawn down grant by grant, and when it is gone there is
+// no more. So it is recorded as a single balance at a point in time — what the
+// fund held at the start of a school year — and everything approved since then
+// draws on it. A new school year needs no re-entry: last year's spending is
+// still subtracted, so what is left carries over by itself.
+//
+// Spending is invoiced where the district has billed and estimated where it has
+// not: each released teacher with no invoice amount yet costs the average TTOC
+// day rate for the grant's days. The rate is a setting because TTOC pay changes.
+
+const CG_FUND_DEFAULT = ['from_year' => 2026, 'balance' => 25582.91, 'day_rate' => 573.00];
+
+function cgFundEnsure(): bool {
+    static $ok = null;
+    if ($ok !== null) return $ok;
+    try {
+        $db = getDB();
+        $db->exec("CREATE TABLE IF NOT EXISTS collab_grant_fund (
+            id         TINYINT PRIMARY KEY,
+            from_year  INT NOT NULL,
+            balance    DECIMAL(10,2) NOT NULL,
+            day_rate   DECIMAL(8,2) NOT NULL,
+            updated_by VARCHAR(255) NOT NULL DEFAULT '',
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        // Seeded once with the figures Cody gave (2026-12-02); after that the
+        // row is the president's to change and this never overwrites it.
+        $db->prepare("INSERT IGNORE INTO collab_grant_fund (id, from_year, balance, day_rate)
+                      VALUES (1, ?, ?, ?)")
+           ->execute([CG_FUND_DEFAULT['from_year'], CG_FUND_DEFAULT['balance'], CG_FUND_DEFAULT['day_rate']]);
+        $ok = true;
+    } catch (Exception $e) {
+        error_log('cgFundEnsure: ' . $e->getMessage());
+        $ok = false;
+    }
+    return $ok;
+}
+
+/** The fund's starting point: ['from_year', 'balance', 'day_rate', 'updated_by', 'updated_at'], or null. */
+function cgFundSettings(): ?array {
+    if (!cgFundEnsure()) return null;
+    try {
+        $r = getDB()->query("SELECT * FROM collab_grant_fund WHERE id = 1")->fetch();
+    } catch (Exception $e) {
+        error_log('cgFundSettings: ' . $e->getMessage());
+        return null;
+    }
+    if (!$r) return null;
+    return ['from_year' => (int)$r['from_year'], 'balance' => (float)$r['balance'],
+            'day_rate' => (float)$r['day_rate'], 'updated_by' => (string)$r['updated_by'],
+            'updated_at' => (string)$r['updated_at']];
+}
+
+function cgFundSave(int $fromYear, float $balance, float $rate, string $actor): bool {
+    if ($fromYear < 2000 || $fromYear > 2100 || $balance < 0 || $rate <= 0) return false;
+    if (!cgFundEnsure()) return false;
+    try {
+        getDB()->prepare("UPDATE collab_grant_fund SET from_year=?, balance=?, day_rate=?, updated_by=?
+                          WHERE id = 1")
+               ->execute([$fromYear, round($balance, 2), round($rate, 2), $actor]);
+        return true;
+    } catch (Exception $e) {
+        error_log('cgFundSave: ' . $e->getMessage());
+        return false;
+    }
+}
+
+/**
+ * One school year's draw on the fund.
+ *
+ *   invoiced      — release cost the district has billed (the same figure as
+ *                   cgYearReleaseCost()'s total)
+ *   estimated     — teachers on approved grants with no invoice amount yet,
+ *                   at $rate a day; est_days is the days behind it
+ *   pending       — what the undecided applications would add if approved
+ *   error         — something could not be read, so the figures are short
+ *
+ * Counted per released teacher, as cgGrantPeople() lists them: the lead, the
+ * collaborators and anyone folded in, never an uncapped teacher (who costs the
+ * local nothing). A grant entered twice is counted once.
+ */
+function cgYearSpend(int $year, float $rate): array {
+    $out = ['invoiced' => 0.0, 'estimated' => 0.0, 'est_days' => 0.0,
+            'pending' => 0.0, 'pending_days' => 0.0, 'error' => false];
+    $rc = cgYearReleaseCost($year);
+    if (!empty($rc['error'])) { $out['error'] = true; return $out; }
+    $out['invoiced'] = (float)$rc['total'];
+    try {
+        $s = getDB()->prepare(
+            "SELECT * FROM collab_grant_applications WHERE school_year=? AND status IN ('approved','pending')");
+        $s->execute([$year]);
+        $rows = $s->fetchAll();
+    } catch (Exception $e) {
+        error_log('cgYearSpend: ' . $e->getMessage());
+        $out['error'] = true;
+        return $out;
+    }
+    $folded = [];
+    foreach ($rows as $r) {
+        if (!empty($r['duplicate_of'])) $folded[(int)$r['duplicate_of']][] = $r;
+    }
+    $grants = array_values(array_filter($rows, fn($r) => empty($r['duplicate_of'])));
+    $lines  = cgInvoiceLinesFor(array_values(array_filter($grants, fn($r) => $r['status'] === 'approved')));
+    if (cgInvoiceReadFailed()) $out['error'] = true;
+
+    foreach ($grants as $g) {
+        $people = cgGrantPeople($g, $folded[(int)$g['id']] ?? []);
+        if (!$people) continue;
+        $days = cgEffectiveDays($g);
+        if ($g['status'] === 'pending') {
+            $out['pending_days'] += $days * count($people);
+            continue;
+        }
+        // Whoever already has an amount is in 'invoiced'; the rest are estimated.
+        [$costed, $n] = cgCostedCount($lines[(int)$g['id']] ?? [], $people);
+        $out['est_days'] += $days * max(0, $n - $costed);
+    }
+    $out['est_days']     = round($out['est_days'], 2);
+    $out['pending_days'] = round($out['pending_days'], 2);
+    $out['estimated']    = round($out['est_days'] * $rate, 2);
+    $out['pending']      = round($out['pending_days'] * $rate, 2);
+    return $out;
+}
+
+/**
+ * Where the fund stands today: the starting balance less every year's draw
+ * since then, and the teacher days what is left would pay for.
+ * Null when the fund's settings cannot be read.
+ */
+function cgFundStatus(): ?array {
+    $f = cgFundSettings();
+    if (!$f) return null;
+    $rate = $f['day_rate'];
+    $out  = $f + ['invoiced' => 0.0, 'estimated' => 0.0, 'est_days' => 0.0,
+                  'pending' => 0.0, 'pending_days' => 0.0, 'error' => false, 'years' => []];
+    for ($y = $f['from_year']; $y <= cgCurrentYear(); $y++) {
+        $ys = cgYearSpend($y, $rate);
+        $out['years'][$y] = $ys;
+        foreach (['invoiced', 'estimated', 'est_days', 'pending', 'pending_days'] as $k) $out[$k] += $ys[$k];
+        if ($ys['error']) $out['error'] = true;
+    }
+    foreach (['invoiced', 'estimated', 'est_days', 'pending', 'pending_days'] as $k) $out[$k] = round($out[$k], 2);
+    $out['spent']     = round($out['invoiced'] + $out['estimated'], 2);
+    $out['remaining'] = round($f['balance'] - $out['spent'], 2);
+    // Whole days only: a part day of TTOC cover is not something to plan on.
+    $out['days_left'] = $out['remaining'] > 0 ? (int)floor($out['remaining'] / $rate + 1e-9) : 0;
+    return $out;
+}
+
 // ── Editing a submitted application ──────────────────────────────────────────
 //
 // Teachers could not reach their own application once it was sent, so a date

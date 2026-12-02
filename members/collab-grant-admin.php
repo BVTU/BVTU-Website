@@ -203,6 +203,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'link_
     }
 }
 
+// ── The fund's starting balance and the TTOC day rate ─────────────────────
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'fund_save') {
+    csrfCheck();
+    // Typed as money: "$25,582.91" is what people write, so the $ and commas go.
+    $num = function ($v) {
+        $v = str_replace(['$', ',', ' '], '', (string)$v);
+        return is_numeric($v) ? (float)$v : -1.0;
+    };
+    $ok = cgFundSave((int)($_POST['from_year'] ?? 0), $num($_POST['balance'] ?? ''),
+                     $num($_POST['day_rate'] ?? ''), $member['email']);
+    $notice = $ok ? 'Fund settings saved.' : 'Could not save that — check the figures.';
+}
+
 // ── Who the three-day cap applies to ──────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST'
     && in_array($_POST['action'] ?? '', ['exempt_on', 'exempt_off'], true)) {
@@ -1747,6 +1760,20 @@ $totalDaysApproved = $personDays['approved'];
       .cg-sub { font-weight:400; color:var(--gray-500); white-space:nowrap; cursor:help;
                 border-bottom:1px dotted var(--border); }
 
+      /* The fund: what is left of the money set aside, as dollars and days. */
+      .cg-fund { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));
+                 gap:1rem; margin-bottom:1rem; }
+      .cg-fund .summary-card.is-out { border-color:#fca5a5; background:#fef2f2; }
+      .cg-fund .summary-card.is-out .val { color:#991b1b; }
+      .cg-fund .summary-card.is-low { border-color:#fcd34d; background:#fffbeb; }
+      .cg-fund .summary-card.is-low .val { color:#92400e; }
+      .cg-fund-set { margin:-.4rem 0 1.5rem; font-size:.82rem; color:var(--gray-500); }
+      .cg-fund-set > summary { cursor:pointer; color:var(--gray-600); width:fit-content; }
+      .cg-fund-set form { display:flex; flex-wrap:wrap; gap:.8rem; align-items:flex-end; margin-top:.6rem; }
+      .cg-fund-set label { display:flex; flex-direction:column; gap:.2rem; font-weight:600; color:var(--gray-700); }
+      .cg-fund-set input, .cg-fund-set select { font:inherit; padding:.35rem .5rem; border:1.5px solid var(--border);
+                 border-radius:6px; width:9rem; }
+
       /* The notes a successor needs, closed by default. */
       .cg-how { margin:.9rem 0 0; font-size:.82rem; color:var(--gray-500); }
       .cg-how > summary { cursor:pointer; color:var(--gray-600); width:fit-content; }
@@ -1812,6 +1839,83 @@ $totalDaysApproved = $personDays['approved'];
       }
 
     </script>
+
+    <?php
+      /* The fund, before the year's own figures: it is the question that
+       * decides whether another grant can be approved at all. Fund-wide and as
+       * of today, whichever year is being viewed. */
+      $fund = cgFundStatus();
+    ?>
+    <?php if ($fund === null): ?>
+      <div class="cg-fund"><div class="summary-card">
+        <div class="val" style="color:#991b1b;font-size:1rem;">unavailable</div>
+        <div class="lbl">The fund balance could not be read</div>
+      </div></div>
+    <?php else:
+      $fRate  = $fund['day_rate'];
+      $fOut   = $fund['remaining'] <= 0;
+      // Low: less than one more grant — two teachers for the full three days.
+      $fLow   = !$fOut && $fund['days_left'] < 2 * CG_DAY_CAP;
+      $fSince = 'Sep ' . $fund['from_year'];
+      $fGrants = intdiv($fund['days_left'], 2 * CG_DAY_CAP);
+    ?>
+      <div class="cg-fund">
+        <div class="summary-card<?= $fOut ? ' is-out' : ($fLow ? ' is-low' : '') ?>">
+          <?php if ($fOut): ?>
+            <div class="val">$0</div>
+            <div class="lbl">Fund spent<?php if ($fund['remaining'] < 0): ?> ·
+              <strong>over by $<?= number_format(-$fund['remaining'], 2) ?></strong><?php endif; ?></div>
+          <?php else: ?>
+            <div class="val">$<?= number_format($fund['remaining'], 2) ?></div>
+            <div class="lbl">Fund left<?php if (!empty($fund['error'])): ?><span class="cg-sub"
+                style="color:#991b1b;" title="Some invoice lines could not be read, so this may be off.">
+                · incomplete</span><?php endif; ?></div>
+          <?php endif; ?>
+        </div>
+        <div class="summary-card<?= $fOut ? ' is-out' : ($fLow ? ' is-low' : '') ?>">
+          <div class="val">≈ <?= (int)$fund['days_left'] ?></div>
+          <div class="lbl">Teacher days left<span class="cg-sub"
+              title="At $<?= number_format($fRate, 2) ?> a TTOC day. A grant releases two teachers for up to <?= CG_DAY_CAP ?> days each.">
+              · ≈ <?= $fGrants ?> grant<?= $fGrants === 1 ? '' : 's' ?></span></div>
+        </div>
+        <div class="summary-card">
+          <div class="val">$<?= number_format($fund['spent'], 2) ?></div>
+          <div class="lbl">Spent since <?= $fSince ?><?php if ($fund['estimated'] > 0): ?><span class="cg-sub"
+              title="$<?= number_format($fund['invoiced'], 2) ?> invoiced. $<?= number_format($fund['estimated'], 2) ?> estimated: <?= cgDaysWord($fund['est_days']) ?> approved but not yet invoiced, at $<?= number_format($fRate, 2) ?> a day.">
+              · $<?= number_format($fund['estimated'], 0) ?> estimated</span><?php endif; ?></div>
+        </div>
+        <?php if ($fund['pending'] > 0):
+          $fAfter = $fund['remaining'] - $fund['pending']; ?>
+          <div class="summary-card<?= $fAfter < 0 && !$fOut ? ' is-low' : '' ?>">
+            <div class="val">$<?= number_format($fund['pending'], 2) ?></div>
+            <div class="lbl">Pending<span class="cg-sub"
+                title="<?= cgDaysWord($fund['pending_days']) ?> awaiting a decision, at $<?= number_format($fRate, 2) ?> a day.">
+                · <?= $fAfter < 0 ? 'over by $' . number_format(-$fAfter, 0) . ' if approved'
+                                  : '$' . number_format($fAfter, 0) . ' left if approved' ?></span></div>
+          </div>
+        <?php endif; ?>
+      </div>
+      <?php if (!$cgReadOnly): ?>
+      <details class="cg-fund-set">
+        <summary>Fund: $<?= number_format($fund['balance'], 2) ?> at <?= $fSince ?> · $<?= number_format($fRate, 2) ?> a TTOC day</summary>
+        <form method="post" action="?year=<?= $year ?>">
+          <?= csrfField() ?>
+          <input type="hidden" name="action" value="fund_save">
+          <label>Balance
+            <input name="balance" inputmode="decimal" required value="<?= number_format($fund['balance'], 2, '.', '') ?>"></label>
+          <label>At the start of
+            <select name="from_year">
+              <?php for ($y = cgCurrentYear() + 1; $y >= 2020; $y--): ?>
+                <option value="<?= $y ?>"<?= $y === $fund['from_year'] ? ' selected' : '' ?>><?= $y ?>–<?= sprintf('%02d', ($y + 1) % 100) ?></option>
+              <?php endfor; ?>
+            </select></label>
+          <label>TTOC day rate
+            <input name="day_rate" inputmode="decimal" required value="<?= number_format($fRate, 2, '.', '') ?>"></label>
+          <button type="submit" class="export-btn is-primary">Save</button>
+        </form>
+      </details>
+      <?php endif; ?>
+    <?php endif; ?>
 
     <?php $rc = cgYearReleaseCost($year); ?>
     <?php // Three figures, not five. "Total applications" and "Approved" are both
