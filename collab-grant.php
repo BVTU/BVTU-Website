@@ -470,15 +470,24 @@ if ($appsOpen && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cg_submi
       font-size: .9rem;
       color: #991b1b;
     }
+    /* Amber, so a member scrolling to the form cannot miss that it is gone. */
     .grant-paused {
-      background: var(--off-white);
-      border: 1.5px solid var(--border);
+      display: flex;
+      gap: .85rem;
+      align-items: flex-start;
+      background: #fffbeb;
+      border: 1.5px solid #fcd34d;
+      border-left: 6px solid #f59e0b;
       border-radius: 10px;
       padding: 1.1rem 1.4rem;
       max-width: 720px;
-      font-size: .95rem;
+      font-size: 1rem;
+      color: #78350f;
     }
+    .grant-paused svg { flex: none; width: 24px; height: 24px; color: #d97706; margin-top: .05rem; }
+    .grant-paused strong { display: block; font-size: 1.05rem; margin-bottom: .2rem; color: #92400e; }
     .grant-paused p { margin: 0; }
+    .grant-paused a { color: #92400e; font-weight: 700; }
     .grant-success {
       background: #f0f9f3;
       border: 1.5px solid #b3d9bf;
@@ -701,9 +710,12 @@ if ($appsOpen && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cg_submi
           </div>
 
         <?php elseif (!$appsOpen): ?>
-          <div class="grant-paused">
-            <p>The fund is committed for now, so we aren't taking new applications.
-               Questions? Email <a href="mailto:lp54@bctf.ca">lp54@bctf.ca</a>.</p>
+          <div class="grant-paused" role="status">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="10" y1="9" x2="10" y2="15"/><line x1="14" y1="9" x2="14" y2="15"/></svg>
+            <div>
+              <strong>Not taking new applications right now</strong>
+              <p>The fund is committed for now. Questions? Email <a href="mailto:lp54@bctf.ca">lp54@bctf.ca</a>.</p>
+            </div>
           </div>
 
         <?php else: ?>
