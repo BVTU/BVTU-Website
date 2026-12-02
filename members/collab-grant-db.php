@@ -1624,7 +1624,11 @@ function cgFundSettings(): ?array {
 }
 
 function cgFundSave(int $fromYear, float $balance, float $rate, string $actor): bool {
-    if ($fromYear < 2000 || $fromYear > 2100 || $balance < 0 || $rate <= 0) return false;
+    // Rounded before the check, as stored: 0.001 passes "> 0" and saves as 0.00,
+    // and every days-left figure divides by it. No real TTOC day is under $1.
+    $balance = round($balance, 2);
+    $rate    = round($rate, 2);
+    if ($fromYear < 2000 || $fromYear > 2100 || $balance < 0 || $rate < 1) return false;
     if (!cgFundEnsure()) return false;
     try {
         getDB()->prepare("UPDATE collab_grant_fund SET from_year=?, balance=?, day_rate=?, updated_by=?
@@ -1715,7 +1719,7 @@ function cgFundStatus(): ?array {
     $out['spent']     = round($out['invoiced'] + $out['estimated'], 2);
     $out['remaining'] = round($f['balance'] - $out['spent'], 2);
     // Whole days only: a part day of TTOC cover is not something to plan on.
-    $out['days_left'] = $out['remaining'] > 0 ? (int)floor($out['remaining'] / $rate + 1e-9) : 0;
+    $out['days_left'] = $out['remaining'] > 0 && $rate > 0 ? (int)floor($out['remaining'] / $rate + 1e-9) : 0;
     return $out;
 }
 
