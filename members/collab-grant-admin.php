@@ -216,6 +216,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'fund_
     $notice = $ok ? 'Fund settings saved.' : 'Could not save that — check the figures.';
 }
 
+// ── Pausing or reopening new applications ─────────────────────────────────
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'apps_open') {
+    csrfCheck();
+    $open = ($_POST['open'] ?? '') === '1';
+    $notice = cgSetAppsOpen($open, $member['email'])
+        ? ($open ? 'Applications are open again.' : 'Applications are paused. The form now says so, and nothing new can be sent.')
+        : 'Could not change that. The problem has been logged.';
+}
+
 // ── Who the three-day cap applies to ──────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST'
     && in_array($_POST['action'] ?? '', ['exempt_on', 'exempt_off'], true)) {
@@ -1770,6 +1779,13 @@ $totalDaysApproved = $personDays['approved'];
       .cg-est-tag { background:#ede9fe; color:#5b21b6; border:1px solid #c4b5fd; border-radius:999px;
                     padding:.05rem .55rem; font-size:.68rem; font-weight:800; letter-spacing:.06em;
                     text-transform:uppercase; }
+      .cg-apps { margin-left:auto; display:flex; align-items:center; gap:.5rem; font-weight:700; }
+      .cg-apps.is-open { color:#166534; }
+      .cg-apps.is-paused { color:#991b1b; }
+      .cg-apps form { margin:0; }
+      .cg-apps button { font:inherit; font-size:.76rem; font-weight:700; cursor:pointer; padding:.2rem .7rem;
+                        border-radius:999px; border:1.5px solid currentColor; background:#fff; color:inherit; }
+      .cg-apps button:hover { color:#fff; background:#5b21b6; border-color:#5b21b6; }
       .cg-fund { display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:1rem; }
       .cg-fund .summary-card { border-color:#ddd6fe; }
       .cg-fund .summary-card .val { color:#5b21b6; }
@@ -1857,7 +1873,21 @@ $totalDaysApproved = $personDays['approved'];
       $fund = cgFundStatus();
     ?>
     <section class="cg-est" aria-label="Collaboration Grant fund estimate">
-      <div class="cg-est-head"><span class="cg-est-tag">Estimate</span> Collaboration Grant fund</div>
+      <div class="cg-est-head"><span class="cg-est-tag">Estimate</span> Collaboration Grant fund
+        <?php $appsOpen = cgAppsOpen(); ?>
+        <span class="cg-apps <?= $appsOpen ? 'is-open' : 'is-paused' ?>">
+          Applications <?= $appsOpen ? 'open' : 'paused' ?>
+          <?php if (!$cgReadOnly): ?>
+          <form method="post" action="?year=<?= $year ?>"
+                <?php if ($appsOpen): ?>onsubmit="return confirm('Pause new applications? The form will say so, and nothing new can be sent.');"<?php endif; ?>>
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="apps_open">
+            <input type="hidden" name="open" value="<?= $appsOpen ? '0' : '1' ?>">
+            <button type="submit"><?= $appsOpen ? 'Pause' : 'Reopen' ?></button>
+          </form>
+          <?php endif; ?>
+        </span>
+      </div>
     <?php if ($fund === null): ?>
       <div class="cg-fund"><div class="summary-card">
         <div class="val" style="color:#991b1b;font-size:1rem;">unavailable</div>

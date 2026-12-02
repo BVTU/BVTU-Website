@@ -20,6 +20,8 @@ members/forum-state.json
 members/forum-state.json.tmp
 members/event-state.json
 members/event-state.json.*.tmp
+members/collab-grant-state.json
+members/collab-grant-state.json.*.tmp
 
 # Video posters copied from YouTube by members/forum-state.php. Server state,
 # like forum-state.json — committing one would pin a stale picture.

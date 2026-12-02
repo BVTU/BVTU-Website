@@ -5,6 +5,7 @@
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/email-templates-db.php';
 require_once __DIR__ . '/smtp.php';
+require_once __DIR__ . '/collab-grant-state.php';
 date_default_timezone_set('America/Vancouver');
 
 // School year: Sep 1 = new year (matches lp-db.php)
@@ -1595,6 +1596,15 @@ function cgFundEnsure(): bool {
             updated_by VARCHAR(255) NOT NULL DEFAULT '',
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        // Added after the table first went out: whether new applications are
+        // taken. Absent means open, as it always was.
+        // Its own try: a failed migration must not take the fund figures down.
+        try {
+            $has = $db->query("SHOW COLUMNS FROM collab_grant_fund LIKE 'apps_open'")->fetch();
+            if (!$has) $db->exec("ALTER TABLE collab_grant_fund ADD COLUMN apps_open TINYINT(1) NOT NULL DEFAULT 1");
+        } catch (Exception $e) {
+            error_log('cgFundEnsure apps_open: ' . $e->getMessage());
+        }
         // Seeded once with the figures Cody gave (2026-12-02); after that the
         // row is the president's to change and this never overwrites it.
         $db->prepare("INSERT IGNORE INTO collab_grant_fund (id, from_year, balance, day_rate)
@@ -1619,6 +1629,7 @@ function cgFundSettings(): ?array {
     }
     if (!$r) return null;
     return ['from_year' => (int)$r['from_year'], 'balance' => (float)$r['balance'],
+            'apps_open' => !array_key_exists('apps_open', $r) || (int)$r['apps_open'] === 1,
             'day_rate' => (float)$r['day_rate'], 'updated_by' => (string)$r['updated_by'],
             'updated_at' => (string)$r['updated_at']];
 }
@@ -1639,6 +1650,32 @@ function cgFundSave(int $fromYear, float $balance, float $rate, string $actor): 
         error_log('cgFundSave: ' . $e->getMessage());
         return false;
     }
+}
+
+/**
+ * Are new applications being taken? The president's switch, never automatic:
+ * the balance is an estimate, and closing the program is a decision.
+ * Open when it cannot be read — the submission needs the database anyway.
+ */
+function cgAppsOpen(): bool {
+    $f = cgFundSettings();
+    $open = $f === null || $f['apps_open'];
+    // Keep the home page's copy in step, so a deploy cannot leave it stale.
+    if ($f !== null && cgStateOpen() !== $open) cgWriteState($open);
+    return $open;
+}
+
+function cgSetAppsOpen(bool $open, string $actor): bool {
+    if (!cgFundEnsure()) return false;
+    try {
+        getDB()->prepare("UPDATE collab_grant_fund SET apps_open=?, updated_by=? WHERE id = 1")
+               ->execute([$open ? 1 : 0, $actor]);
+    } catch (Exception $e) {
+        error_log('cgSetAppsOpen: ' . $e->getMessage());
+        return false;
+    }
+    cgWriteState($open);
+    return true;
 }
 
 /**

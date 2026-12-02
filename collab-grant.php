@@ -19,7 +19,11 @@ $formData    = [];
 $prefillName  = $loggedIn ? ($member['name']  ?? '') : '';
 $prefillEmail = $loggedIn ? ($member['email'] ?? '') : '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cg_submit'])) {
+// Paused by the president when the fund is committed. Checked on the server
+// too, so a form left open in a tab cannot still be sent.
+$appsOpen = cgAppsOpen();
+
+if ($appsOpen && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cg_submit'])) {
     // Sanitise inputs
     $f = function(string $k): string { return trim($_POST[$k] ?? ''); };
     $formData = [
@@ -466,6 +470,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cg_submit'])) {
       font-size: .9rem;
       color: #991b1b;
     }
+    .grant-paused {
+      background: var(--off-white);
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 1.1rem 1.4rem;
+      max-width: 720px;
+      font-size: .95rem;
+    }
+    .grant-paused p { margin: 0; }
     .grant-success {
       background: #f0f9f3;
       border: 1.5px solid #b3d9bf;
@@ -660,7 +673,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cg_submit'])) {
           <div class="grant-eligibility">
             <h3>At a Glance</h3>
             <ul>
-              <li>$40,000 fund held by BVTU</li>
+              <li>Fund held by BVTU</li>
               <li>Open to K–12, district &amp; itinerant staff, and TTOCs</li>
               <li>Up to <strong>3 release days</strong> per member per year</li>
               <li>TTOC costs covered for contract teachers; TTOCs reimbursed at their daily rate</li>
@@ -673,7 +686,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cg_submit'])) {
 
       <!-- ── Application Form ──────────────────────────────── -->
       <div class="grant-section" id="apply">
-        <h2 class="grant-h2">Apply Now</h2>
+        <h2 class="grant-h2"><?= $appsOpen || $formSuccess ? 'Apply Now' : 'Applications paused' ?></h2>
 
         <?php if ($formSuccess): ?>
           <div class="grant-success">
@@ -685,6 +698,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['cg_submit'])) {
               <p>We've sent a confirmation to your email address. We'll be in touch once your application has been reviewed. If you have any questions in the meantime, reach out at <a href="mailto:lp54@bctf.ca">lp54@bctf.ca</a>.</p>
               <p style="margin-bottom:0;">Need to change something later — a different date, an extra day? That confirmation email has a link that reopens your application, so keep it handy.</p>
             <?php endif; ?>
+          </div>
+
+        <?php elseif (!$appsOpen): ?>
+          <div class="grant-paused">
+            <p>The fund is committed for now, so we aren't taking new applications.
+               Questions? Email <a href="mailto:lp54@bctf.ca">lp54@bctf.ca</a>.</p>
           </div>
 
         <?php else: ?>
