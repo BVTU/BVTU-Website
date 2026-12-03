@@ -22,7 +22,8 @@ function docIndexTopics(): array {
         'pay'        => 'Pay, benefits &amp; claim forms',
         'leave'      => 'Leave',
         'calendars'  => 'School calendars',
-        'union'      => 'Union governance &amp; elections',
+        'ttoc'       => 'TTOCs',
+        'union'     => 'Union governance &amp; elections',
     ];
 }
 
@@ -131,9 +132,16 @@ function docIndexRecords(): array {
         ['file' => 'documents/student-loan-forgiveness-application.pdf',
          'title' => 'Student Loan Forgiveness application', 'topic' => 'pay',
          'type' => 'Form', 'date' => '', 'guide' => 'loan-forgiveness.php'],
+        // ── TTOCs ────────────────────────────────────────────────────────────
+        ['file' => 'documents/ttoc-handbook-2025-2026.pdf',
+         'title' => 'Handbook for Teachers Teaching on Call 2025–2026', 'topic' => 'ttoc',
+         'type' => 'Guide', 'date' => 'Revised Aug 2025', 'guide' => 'ttoc.php'],
+        ['file' => 'documents/ttoc-school-contacts-2025-2026.pdf',
+         'title' => 'SD54 School Contacts 2025–2026', 'topic' => 'ttoc',
+         'type' => 'Directory', 'date' => 'Revised Aug 2025', 'guide' => 'ttoc.php'],
         ['file' => 'documents/ttoc-experience-credit.pdf',
-         'title' => 'Understanding TTOC Experience Credit', 'topic' => 'pay',
-         'type' => 'Guide', 'date' => '', 'guide' => 'ttoc.php'],
+         'title' => 'Understanding TTOC Experience Credit', 'topic' => 'ttoc',
+         'type' => 'Guide', 'date' => '', 'guide' => 'ttoc-experience.php'],
 
         // ── Leave ────────────────────────────────────────────────────────────
         ['file' => 'documents/deferred-salary-leave-plan-policy.pdf',
@@ -170,6 +178,7 @@ function docIndexGuideLabel(string $page): string {
         'benefits.php'             => 'Health & Dental',
         'loan-forgiveness.php'     => 'Student Loan Forgiveness',
         'ttoc.php'                 => 'TTOC Resources',
+        'ttoc-experience.php'      => 'Experience Credit',
         'deferred-salary.php'      => 'Deferred Salary Leave Plan',
         'calendars.php'            => 'School Calendars',
         'about.php'                => 'About the BVTU',

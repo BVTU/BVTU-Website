@@ -251,6 +251,8 @@ function reindexDocTitle(string $filename): string {
         'medical-referral-travel-claim-form.pdf'        => 'Medical Referral Travel Benefit — claim form',
         'student-loan-forgiveness-application.pdf'      => 'Student Loan Forgiveness — application',
         'ttoc-experience-credit.pdf'                    => 'TTOC Experience Credit',
+        'ttoc-handbook-2025-2026.pdf'                   => 'TTOC Handbook 2025–2026',
+        'ttoc-school-contacts-2025-2026.pdf'            => 'SD54 School Contacts 2025–2026',
     ];
     if (isset($named[$filename])) return $named[$filename];
 
