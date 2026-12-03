@@ -69,7 +69,11 @@ $mayCreate = odTokenMayCreate($row);
             font-size:.95rem; font-weight:700; font-family:inherit;
             cursor:pointer; margin:0 0 1rem; }
     .pick:active { background:#dcfce7; }
-    input[type=file] { display:none; }
+    /* Out of sight but still on the page. iOS browsers can lose the "file
+       chosen" event for an input that is display:none, and the pick then
+       vanishes with nothing on screen. */
+    input[type=file] { position:absolute; width:1px; height:1px; opacity:0;
+                       overflow:hidden; pointer-events:none; }
     .also { display:flex; flex-direction:column; background:#fff; border:1px solid #e5e7eb;
             border-radius:8px; padding:.6rem .7rem; font-size:.88rem; margin-bottom:.6rem; cursor:pointer; }
     .also input { width:1.1rem; height:1.1rem; margin:.1rem 0 0; flex-shrink:0; accent-color:#1a6b35; }
@@ -139,8 +143,8 @@ $mayCreate = odTokenMayCreate($row);
     forces the camera and removes the ability to pick a photo already taken.
     So the choice is made with two buttons instead of left to the browser.
   -->
-  <input type="file" id="cam" accept="image/*" capture="environment" onchange="send(this)">
-  <input type="file" id="saved" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx" onchange="send(this)">
+  <input type="file" id="cam" accept="image/*" capture="environment">
+  <input type="file" id="saved" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx">
 
   <div id="log"></div>
 
@@ -359,6 +363,31 @@ $mayCreate = odTokenMayCreate($row);
         row.querySelector('div').innerHTML = '<span class="bad">Upload failed — try again.</span>';
       });
   }
+
+  /*
+   * A chosen file is sent the moment the page hears about it. Three ways of
+   * hearing, because iOS browsers have been seen to fire none of the usual
+   * events after a pick from the library or Files: the file sat in the input
+   * and nothing was uploaded, with no button to push it along. The last is a
+   * look at the inputs whenever the page comes back from the picker. send()
+   * empties the input, so whichever of these gets there first is the only one.
+   */
+  ['cam', 'saved'].forEach(function (id) {
+    var el = document.getElementById(id);
+    el.addEventListener('change', function () { send(el); });
+    el.addEventListener('input',  function () { send(el); });
+  });
+  function sweep() {
+    setTimeout(function () {
+      ['cam', 'saved'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el.files && el.files.length) send(el);
+      });
+    }, 400);
+  }
+  window.addEventListener('focus', sweep);
+  window.addEventListener('pageshow', sweep);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) sweep(); });
 
   load();
   </script>
