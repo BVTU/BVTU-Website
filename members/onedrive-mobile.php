@@ -313,6 +313,7 @@ $mayCreate = odTokenMayCreate($row);
   }
 
   function load() {
+    showHeld();   // the Upload button must name where it will send, from this moment
     document.getElementById('folders').innerHTML =
       '<div style="font-size:.82rem;color:#9ca3af;">Loading&hellip;</div>';
     fetch('onedrive-folders.php?token=' + encodeURIComponent(TOKEN) + '&id=' + encodeURIComponent(here().id))
