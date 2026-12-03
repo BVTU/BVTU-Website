@@ -186,8 +186,11 @@ function bvtuNavSections(): array {
             'label' => 'TTOCs',
             'url'   => 'ttoc.php',
             'intro' => 'For Teachers Teaching on Call in SD54.',
-            'priority' => ['ttoc-copiers.php', 'ttoc-pay.php', 'ttoc-ei.php'],
+            // Four, not three: the handbook was asked for in the menu too (Cody, 3 Dec 2026).
+            'priority' => ['documents/ttoc-handbook-2025-2026.pdf', 'ttoc-copiers.php', 'ttoc-pay.php', 'ttoc-ei.php'],
             'items' => [
+                ['label' => 'TTOC Handbook', 'url' => 'documents/ttoc-handbook-2025-2026.pdf',
+                 'desc'  => 'The SD54 and BVTU handbook for 2025–2026 (PDF)', 'ext' => true],
                 ['label' => 'Copier login', 'url' => 'ttoc-copiers.php',
                  'desc'  => 'Copy and scan with your SD54 login or an 8-digit PIN'],
                 ['label' => 'Call-out &amp; Pro-D pay', 'url' => 'ttoc-pay.php',

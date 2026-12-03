@@ -11,7 +11,8 @@ ttocPageStart('TTOC Resources',
 ?>
 
       <div style="margin-bottom:2.5rem;">
-        <?php bvtuSectionCards('ttoc', ['headings' => false]); ?>
+        <?php // The handbook has its own section below, with the contact sheet. ?>
+        <?php bvtuSectionCards('ttoc', ['headings' => false, 'skip' => ['documents/ttoc-handbook-2025-2026.pdf']]); ?>
       </div>
 
       <!-- ── TTOC Handbook ──────────────────────────────────────── -->
