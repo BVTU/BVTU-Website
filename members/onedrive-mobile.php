@@ -337,33 +337,40 @@ $mayCreate = odTokenMayCreate($row);
    * the picker is often opened first, and sending at once put the file
    * wherever the page happened to be standing before the folder was chosen.
    */
-  var heldFile = null;
+  var heldFile = null, heldUrl = null;
+
+  // One preview per held file, freed when it is sent, removed or replaced:
+  // showHeld() runs on every folder move and would otherwise leak a photo each time.
+  function hold(file) {
+    if (heldUrl) URL.revokeObjectURL(heldUrl);
+    heldFile = file;
+    heldUrl  = file && /^image\//.test(file.type || '') ? URL.createObjectURL(file) : null;
+    showHeld();
+  }
 
   function take(input) {
     var file = input.files && input.files[0];
     if (!file) return;
     input.value = '';
-    if (input.id === 'saved') { heldFile = file; showHeld(); }
+    if (input.id === 'saved') hold(file);
     else upload(file);
   }
 
   function showHeld() {
     var box = document.getElementById('held');
     if (!heldFile) { box.innerHTML = ''; return; }
-    var isImg = /^image\//.test(heldFile.type || '');
     box.innerHTML = '<div class="held"><div class="top">'
-      + (isImg ? '<img src="' + URL.createObjectURL(heldFile) + '">'
+      + (heldUrl ? '<img src="' + heldUrl + '">'
                : '<span style="font-size:2rem;line-height:1;">&#x1F4C4;</span>')
       + '<span>' + esc(heldFile.name || 'File') + '</span></div>'
       + '<div class="row"><button type="button" class="no" id="heldNo">Remove</button>'
       + '<button type="button" class="go" id="heldGo">Upload to ' + esc(here().name) + '</button>'
       + '</div></div>';
-    document.getElementById('heldNo').onclick = function () { heldFile = null; showHeld(); };
+    document.getElementById('heldNo').onclick = function () { hold(null); };
     document.getElementById('heldGo').onclick = function () {
       var f = heldFile;
-      heldFile = null;
-      showHeld();
-      if (f) upload(f);
+      if (f) upload(f);   // makes its own preview for the log row
+      hold(null);
     };
   }
 
