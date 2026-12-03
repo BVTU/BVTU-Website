@@ -87,6 +87,16 @@ $mayCreate = odTokenMayCreate($row);
     .item img { width:44px;height:44px;object-fit:cover;border-radius:6px; }
     .item .ok { color:#166534; font-weight:700; }
     .item .bad { color:#991b1b; font-weight:700; }
+    .held { background:#fff; border:2px solid #86efac; border-radius:12px;
+            padding:.8rem .85rem; margin:-.4rem 0 1rem; }
+    .held .top { display:flex; gap:.7rem; align-items:center; font-size:.88rem;
+                 word-break:break-all; }
+    .held img { width:44px; height:44px; object-fit:cover; border-radius:6px; flex-shrink:0; }
+    .held .row { display:flex; gap:.5rem; margin-top:.7rem; }
+    .held button { border-radius:10px; padding:.75rem; font-size:.95rem; font-weight:700;
+                   font-family:inherit; cursor:pointer; }
+    .held .go { flex:1; background:#1a6b35; color:#fff; border:none; }
+    .held .no { background:#fff; color:#374151; border:1px solid #d1d5db; }
     .err { background:#fef2f2;border:1px solid #fecaca;color:#991b1b;
            border-radius:10px;padding:1rem;font-size:.9rem; }
   </style>
@@ -134,6 +144,7 @@ $mayCreate = odTokenMayCreate($row);
   <?php endif; ?>
   <button class="shoot" onclick="document.getElementById('cam').click();">&#x1F4F7; Take a photo</button>
   <button class="pick" onclick="document.getElementById('saved').click();">&#x1F4C4; Choose a photo or file</button>
+  <div id="held"></div>
   <!--
     Two inputs, not one.
 
@@ -171,6 +182,7 @@ $mayCreate = odTokenMayCreate($row);
       '&#x2713; Uploads will go to <strong>' + esc(path()) + '</strong>';
 
     newFolderButton();   // its label names the folder you are standing in
+    showHeld();          // and so does the Upload button on a waiting file
 
     var box = document.getElementById('folders');
     box.innerHTML = '';
@@ -318,9 +330,43 @@ $mayCreate = odTokenMayCreate($row);
       });
   }
 
-  function send(input) {
+  /*
+   * A photo just taken goes up at once: the folder was chosen before the
+   * camera opened. A file chosen from the phone waits for Upload instead —
+   * the picker is often opened first, and sending at once put the file
+   * wherever the page happened to be standing before the folder was chosen.
+   */
+  var heldFile = null;
+
+  function take(input) {
     var file = input.files && input.files[0];
     if (!file) return;
+    input.value = '';
+    if (input.id === 'saved') { heldFile = file; showHeld(); }
+    else upload(file);
+  }
+
+  function showHeld() {
+    var box = document.getElementById('held');
+    if (!heldFile) { box.innerHTML = ''; return; }
+    var isImg = /^image\//.test(heldFile.type || '');
+    box.innerHTML = '<div class="held"><div class="top">'
+      + (isImg ? '<img src="' + URL.createObjectURL(heldFile) + '">'
+               : '<span style="font-size:2rem;line-height:1;">&#x1F4C4;</span>')
+      + '<span>' + esc(heldFile.name || 'File') + '</span></div>'
+      + '<div class="row"><button type="button" class="no" id="heldNo">Remove</button>'
+      + '<button type="button" class="go" id="heldGo">Upload to ' + esc(here().name) + '</button>'
+      + '</div></div>';
+    document.getElementById('heldNo').onclick = function () { heldFile = null; showHeld(); };
+    document.getElementById('heldGo').onclick = function () {
+      var f = heldFile;
+      heldFile = null;
+      showHeld();
+      if (f) upload(f);
+    };
+  }
+
+  function upload(file) {
     var dest = here(), destPath = path();
     var cap  = document.getElementById('caption').value;
 
@@ -331,7 +377,6 @@ $mayCreate = odTokenMayCreate($row);
                            : '<span style="font-size:2rem;line-height:1;">&#x1F4C4;</span>')
                   + '<div>Uploading&hellip;</div>';
     document.getElementById('log').prepend(row);
-    input.value = '';
 
     var fd = new FormData();
     fd.append('photo', file);
@@ -365,23 +410,23 @@ $mayCreate = odTokenMayCreate($row);
   }
 
   /*
-   * A chosen file is sent the moment the page hears about it. Three ways of
+   * A chosen file is taken the moment the page hears about it. Three ways of
    * hearing, because iOS browsers have been seen to fire none of the usual
    * events after a pick from the library or Files: the file sat in the input
    * and nothing was uploaded, with no button to push it along. The last is a
-   * look at the inputs whenever the page comes back from the picker. send()
+   * look at the inputs whenever the page comes back from the picker. take()
    * empties the input, so whichever of these gets there first is the only one.
    */
   ['cam', 'saved'].forEach(function (id) {
     var el = document.getElementById(id);
-    el.addEventListener('change', function () { send(el); });
-    el.addEventListener('input',  function () { send(el); });
+    el.addEventListener('change', function () { take(el); });
+    el.addEventListener('input',  function () { take(el); });
   });
   function sweep() {
     setTimeout(function () {
       ['cam', 'saved'].forEach(function (id) {
         var el = document.getElementById(id);
-        if (el.files && el.files.length) send(el);
+        if (el.files && el.files.length) take(el);
       });
     }, 400);
   }
