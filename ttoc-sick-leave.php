@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/inc/ttoc-page.php';
 ttocPageStart('Sick Leave',
-    'Sick leave for TTOCs in SD54 — the five paid and three unpaid Employment Standards Act days, and the separate collective agreement entitlement on day 21.',
+    'Sick leave for TTOCs in SD54 — the five paid Employment Standards Act days, and the separate collective agreement entitlement on day 21.',
     'Your five sick days, how to take one, and what changes on day 21.');
 ?>
 
@@ -11,9 +11,9 @@ ttocPageStart('Sick Leave',
 
         <div class="callout-cards">
           <div class="callout-card primary">
-            <div class="callout-pct">5 + 3</div>
+            <div class="callout-pct">5 days</div>
             <div class="callout-time">Employment Standards Act</div>
-            <div class="callout-desc">5 paid and 3 unpaid days each calendar year</div>
+            <div class="callout-desc">5 paid sick days each calendar year</div>
           </div>
           <div class="callout-card">
             <div class="callout-pct">Day 21</div>
