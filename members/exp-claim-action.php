@@ -69,7 +69,7 @@ try {
             break;
 
         case 'signer2_approve':
-            if (!expIsEligibleSigner2($member['email'])) {
+            if (!expCanSign2For($b, $member['email'])) {
                 throw new RuntimeException('You are not an eligible second signer for this claim.');
             }
             expBatchApproveAsSigner2($batchId, $member['email'], $member['name'], $note);
@@ -79,7 +79,8 @@ try {
             break;
 
         case 'reject':
-            if (!expIsEligibleSigner1($member['email']) && !expIsEligibleSigner2($member['email'])) {
+            if (!expIsEligibleSigner1($member['email']) && !expIsEligibleSigner2($member['email'])
+                && !($b['status'] === 'signer1_approved' && expCanSign2For($b, $member['email']))) {
                 throw new RuntimeException('You do not have permission to reject this claim.');
             }
             if (!$note) throw new RuntimeException('Please provide a reason for rejection.');

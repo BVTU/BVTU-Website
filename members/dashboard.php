@@ -76,7 +76,8 @@ if (expCanReview($member['email']) || lpCanReview($member['email'])) {
             $member['email'], $r['user_email'] ?? null, $r['submitted_by_email'] ?? null)));
     };
     if (expIsEligibleSigner1($member['email'])) $waiting += $mineOut(expBatchGetAll('pending'));
-    if (expIsEligibleSigner2($member['email'])) $waiting += $mineOut(expBatchGetAll('signer1_approved'));
+    $waiting += count(array_filter(expBatchGetAll('signer1_approved'),
+        fn($r) => expCanSign2For($r, $member['email'])));
     if (expCanMarkPaid($member['email']))       $waiting += $mineOut(expBatchGetAll('signer2_approved'));
 
     // One pass: lpGetVouchersByStatuses runs a GROUP BY aggregate, and calling

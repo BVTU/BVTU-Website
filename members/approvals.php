@@ -3,7 +3,8 @@
  * approvals.php — everything a signer needs, in one page.
  *
  * Both queues render here; the two sign in opposite orders:
- *   Member reimbursement — President signs, then Treasurer; either one pays.
+ *   Member reimbursement — President signs, then Treasurer (the VP, when the
+ *                          claim is the Treasurer's own); either one pays.
  *   President's expenses — Treasurer signs, then VP; Treasurer pays.
  *                          (The President is the claimant and cannot sign.)
  *
@@ -37,7 +38,7 @@ $error  = $_GET['error']  ?? '';
 
 // Who may do what
 $canSign1    = expIsEligibleSigner1($email);   // President — member claims
-$canSign2    = expIsEligibleSigner2($email);   // Treasurer — member claims
+// Second signature on a member claim is asked per claim: expCanSign2For().
 $canPayClaim = expCanMarkPaid($email);         // either
 // No page-level voucher role flags: who may sign depends on the voucher as well
 // as the person, because on a vendor payment the President is an eligible second
@@ -57,12 +58,12 @@ $lpActive = lpGetVouchersByStatuses(['submitted', 'treasurer_approved', 'vp_appr
 $lpDone   = lpGetVouchersByStatuses(['paid', 'rejected']);
 
 /** Does this claim need this viewer right now? Drives the highlight. */
-function _claimNeedsMe(array $b, bool $s1, bool $s2, bool $pay): bool {
+function _claimNeedsMe(array $b, bool $s1, bool $pay): bool {
     // Never your own, whatever role you hold: the server refuses it, so counting
     // it as waiting on you is a queue that can never reach zero.
     if (_isMyClaim($b)) return false;
     if ($b['status'] === 'pending')           return $s1;
-    if ($b['status'] === 'signer1_approved')  return $s2;
+    if ($b['status'] === 'signer1_approved')  return expCanSign2For($b, $GLOBALS['email']);
     if ($b['status'] === 'signer2_approved')  return $pay;
     return false;
 }
@@ -128,7 +129,7 @@ function _lpNeedsMe(array $v): bool {
 }
 
 $waiting = 0;
-foreach ($claimsActive as $b) if (_claimNeedsMe($b, $canSign1, $canSign2, $canPayClaim)) $waiting++;
+foreach ($claimsActive as $b) if (_claimNeedsMe($b, $canSign1, $canPayClaim)) $waiting++;
 foreach ($lpActive   as $v) if (_lpNeedsMe($v)) $waiting++;
 
 $catLabels = [
@@ -278,7 +279,7 @@ function _signedLine(array $r, string $role1, string $role2): string {
   <?php endif; ?>
 
   <?php foreach ($claimsActive as $b):
-    $mine  = _claimNeedsMe($b, $canSign1, $canSign2, $canPayClaim);
+    $mine  = _claimNeedsMe($b, $canSign1, $canPayClaim);
     // Declining money is not self-approval: you may always withdraw your own.
     $mayStop = $mine || _isMyClaim($b);
     $items = expBatchGetItems($b['id']);
@@ -287,7 +288,7 @@ function _signedLine(array $r, string $role1, string $role2): string {
   <div class="pcard <?= $mine ? 'mine' : '' ?>">
     <div class="card-top">
       <span class="card-name"><?= htmlspecialchars($b['title'] ?: $b['ref_code']) ?></span>
-      <?= _badge($b['status']) ?>
+      <?= $b['status'] === 'signer1_approved' ? _badge($b['status'], 'Awaiting ' . expBatchSecondSignerRole($b)) : _badge($b['status']) ?>
       <span class="card-amt">$<?= number_format($total, 2) ?></span>
     </div>
     <div class="card-meta">
@@ -315,7 +316,7 @@ function _signedLine(array $r, string $role1, string $role2): string {
           <input type="hidden" name="redirect" value="approvals.php">
           <button type="submit" data-busy="Approving…" class="btn-go">&#x2713; Approve</button>
         </form>
-      <?php elseif ($b['status'] === 'signer1_approved' && $canSign2): ?>
+      <?php elseif ($b['status'] === 'signer1_approved' && expCanSign2For($b, $email)): ?>
         <form method="POST" action="exp-claim-action.php" style="display:inline;">
         <?= csrfField() ?>
           <input type="hidden" name="action" value="signer2_approve">
@@ -372,7 +373,7 @@ function _signedLine(array $r, string $role1, string $role2): string {
       </div>
       <div class="card-meta">
         <?= htmlspecialchars($b['user_name']) ?>
-        <?php $sl = _signedLine($b, 'President', 'Treasurer'); ?>
+        <?php $sl = _signedLine($b, 'President', expBatchSecondSignerRole($b)); ?>
         <?= $sl ? '&middot; ' . $sl : '' ?>
         &middot; <a class="link-sm" href="exp-claim-view.php?id=<?= (int)$b['id'] ?>">View &rarr;</a>
       </div>

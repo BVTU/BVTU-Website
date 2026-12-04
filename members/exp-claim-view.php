@@ -84,7 +84,7 @@ $catLabels = [
     'other'         => 'Other',
 ];
 
-function _expClaimStatusBadge(string $status): string {
+function _expClaimStatusBadge(string $status, string $label = ''): string {
     $map = [
         'draft'             => ['#f1f5f9', '#64748b', 'Draft'],
         'pending'           => ['#fffbeb', '#d97706', 'Awaiting President'],
@@ -94,6 +94,7 @@ function _expClaimStatusBadge(string $status): string {
         'rejected'          => ['#fef2f2', '#991b1b', 'Rejected'],
     ];
     $s = $map[$status] ?? ['#f8f9fa', '#555', ucfirst($status)];
+    if ($label !== '') $s[2] = $label;
     return '<span style="display:inline-block;font-size:.74rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;'
          . 'padding:.25rem .7rem;border-radius:100px;background:' . $s[0] . ';color:' . $s[1] . ';">' . $s[2] . '</span>';
 }
@@ -168,7 +169,7 @@ function _expClaimStatusBadge(string $status): string {
         <?php if (!empty($batch['submitted_by_email']) && strtolower($batch['submitted_by_email']) !== strtolower($batch['user_email'])): ?>
         &middot; submitted by <?= htmlspecialchars($batch['submitted_by_name'] ?: $batch['submitted_by_email']) ?>
         <?php endif; ?>
-        &middot; <?= _expClaimStatusBadge($batch['status']) ?>
+        &middot; <?= _expClaimStatusBadge($batch['status'], $batch['status'] === 'signer1_approved' ? 'Awaiting ' . expBatchSecondSignerRole($batch) : '') ?>
       </div>
     </div>
     <div style="display:flex;flex-direction:column;gap:.6rem;align-items:flex-end;">
@@ -213,7 +214,7 @@ function _expClaimStatusBadge(string $status): string {
     </div>
     <div class="sum-card">
       <div class="lbl">Status</div>
-      <div class="val" style="font-size:.92rem;"><?= _expClaimStatusBadge($batch['status']) ?></div>
+      <div class="val" style="font-size:.92rem;"><?= _expClaimStatusBadge($batch['status'], $batch['status'] === 'signer1_approved' ? 'Awaiting ' . expBatchSecondSignerRole($batch) : '') ?></div>
     </div>
     <?php if ($batch['submitted_at']): ?>
     <div class="sum-card">
@@ -329,13 +330,13 @@ function _expClaimStatusBadge(string $status): string {
     <div class="tl-step">
       <div class="tl-dot <?= $batch['signer2_email'] ? 'done' : 'pending' ?>"></div>
       <div>
-        <div class="tl-label">Second signature — Treasurer</div>
+        <div class="tl-label">Second signature — <?= htmlspecialchars(expBatchSecondSignerRole($batch)) ?></div>
         <div class="tl-meta">
           <?php if ($batch['signer2_email']): ?>
             Approved by <?= htmlspecialchars($batch['signer2_name']) ?>
             on <?= date('M j, Y \a\t g:ia', strtotime($batch['signer2_at'])) ?>
           <?php elseif ($batch['status'] === 'signer1_approved'): ?>
-            Awaiting the Treasurer's approval
+            Awaiting the <?= htmlspecialchars(expBatchSecondSignerRole($batch)) ?>'s approval
           <?php else: ?>
             Not yet reached
           <?php endif; ?>

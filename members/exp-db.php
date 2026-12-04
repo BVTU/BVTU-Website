@@ -500,7 +500,8 @@ function expBatchReject(int $id, string $email, string $name, string $note): voi
     if (!in_array($b['status'], ['pending', 'signer1_approved'])) {
         throw new RuntimeException("Cannot reject: claim is not in a rejectable state (current: {$b['status']}).");
     }
-    if (!expIsTreasurer($email) && !expIsEligibleSigner2($email)) {
+    if (!expIsTreasurer($email) && !expIsEligibleSigner2($email)
+        && !($b['status'] === 'signer1_approved' && expCanSign2For($b, $email))) {
         throw new RuntimeException("You do not have permission to reject this claim.");
     }
     if (!$note) throw new RuntimeException("A rejection note is required.");
@@ -519,8 +520,10 @@ function expBatchApproveAsSigner2(int $id, string $email, string $name, string $
         throw new RuntimeException("Cannot approve as Signer 2: claim must have the President's approval first (current: {$b['status']}).");
     }
     expAssertNotOwnClaim($email, $b['user_email'] ?? null, $b['submitted_by_email'] ?? null);
-    if (!expIsEligibleSigner2($email)) {
-        throw new RuntimeException("Only the Treasurer can give second approval on a member claim.");
+    if (!expCanSign2For($b, $email)) {
+        throw new RuntimeException(expBatchTreasurerIsClaimant($b)
+            ? "This is the Treasurer's own claim, so the Vice-President gives the second approval."
+            : "Only the Treasurer can give second approval on a member claim.");
     }
     if ($email === $b['signer1_email']) {
         throw new RuntimeException("Signer 2 cannot be the same person as Signer 1.");
@@ -540,6 +543,9 @@ function expBatchMarkPaid(int $id, string $email, string $name, string $paymentN
     }
     if (!expCanMarkPaid($email)) {
         throw new RuntimeException("Only the President or Treasurer can mark a claim as paid.");
+    }
+    if (expWouldSelfSign($email, $b['user_email'] ?? null)) {
+        throw new RuntimeException("You cannot record the payment of your own claim.");
     }
     $pd = ($paymentDate && preg_match('/^\d{4}-\d{2}-\d{2}$/', $paymentDate)) ? $paymentDate : date('Y-m-d');
     getDB()->prepare(
@@ -605,7 +611,7 @@ function expBatchEmailSigner1Approved(array $b, float $total, int $itemCount): v
     $body = '<p>The following expense claim has been approved by the BVTU President (<strong>' . htmlspecialchars($b['signer1_name']) . '</strong>) and now requires a second signature.</p>'
           . _expBatchDetailBox($b, $total, $itemCount)
           . '<p><a class="btn" href="' . (defined('SITE_URL') ? SITE_URL : 'https://bvtu.ca') . '/members/approvals.php">Review &amp; Sign in Expense Portal</a></p>';
-    foreach (expGetSigner2Emails() as $email) {
+    foreach (expGetSigner2EmailsFor($b) as $email) {
         expNotify(
             $email,
             'Second Signature Required — ' . $b['ref_code'],
@@ -634,7 +640,9 @@ function expBatchEmailSigner2Approved(array $b, float $total, int $itemCount): v
                    . '<div class="row"><span class="lbl">Message / Ref</span><span class="val">' . htmlspecialchars($b['ref_code']) . '</span></div>'
                    . '</div>'
                    . '<p><a class="btn" href="' . (defined('SITE_URL') ? SITE_URL : 'https://bvtu.ca') . '/members/approvals.php">Open Approvals &amp; Payments</a></p>';
-    foreach (expGetPayerEmails() as $email) {
+    // Not the person being paid: the Treasurer's own claim is paid by the President.
+    $payee = strtolower(trim((string)$b['user_email']));
+    foreach (array_diff(expGetPayerEmails(), [$payee]) as $email) {
         expNotify(
             $email,
             'Ready to Pay — ' . $b['ref_code'],
@@ -764,13 +772,43 @@ function expIsEligibleSigner2(string $email): bool {
     return expIsTreasurerRole($email);
 }
 
+/**
+ * Is the Treasurer on the claimant side of this member claim — the member
+ * being reimbursed, or whoever filed it? Then they cannot give the second
+ * signature, and the VP gives it instead (Cody, 2026-12-04). Same substitution
+ * the LP vouchers make for the President.
+ */
+function expBatchTreasurerIsClaimant(array $b): bool {
+    foreach ([$b['user_email'] ?? '', $b['submitted_by_email'] ?? ''] as $e) {
+        if (trim((string)$e) !== '' && expIsTreasurerRole((string)$e)) return true;
+    }
+    return false;
+}
+
+/**
+ * Who may give the SECOND signature on this particular claim: the Treasurer,
+ * or the VP when the claim is the Treasurer's own. Per claim, never per
+ * person — a page-level flag cannot know whose claim it is.
+ */
+function expCanSign2For(array $b, string $email): bool {
+    if (expWouldSelfSign($email, $b['user_email'] ?? null, $b['submitted_by_email'] ?? null)) return false;
+    return expBatchTreasurerIsClaimant($b) ? expIsVP($email) : expIsTreasurerRole($email);
+}
+
+/** What to call the second signature on this claim. */
+function expBatchSecondSignerRole(array $b): string {
+    $who = trim((string)($b['signer2_email'] ?? ''));
+    if ($who !== '') return expIsTreasurerRole($who) ? 'Treasurer' : (expIsVP($who) ? 'Vice-President' : 'second signer');
+    return expBatchTreasurerIsClaimant($b) ? 'Vice-President' : 'Treasurer';
+}
+
 /** Either officer may record the e-transfer on a member claim. */
 function expCanMarkPaid(string $email): bool {
     return expIsPresident($email) || expIsTreasurerRole($email);
 }
 
 function expCanReview(string $email): bool {
-    return expIsTreasurer($email) || expIsEligibleSigner2($email) || expIsAdmin($email);
+    return expIsTreasurer($email) || expIsEligibleSigner2($email) || expIsVP($email) || expIsAdmin($email);
 }
 
 /**
@@ -1223,6 +1261,21 @@ function expGetSigner2Emails(): array {
     $db = getDB();
     foreach (["SELECT DISTINCT user_email FROM exec_roles WHERE role='treasurer'",
               "SELECT DISTINCT user_email FROM exp_roles  WHERE role='treasurer'"] as $sql) {
+        foreach ($db->query($sql)->fetchAll(PDO::FETCH_COLUMN) as $e) {
+            $e = strtolower(trim($e));
+            if ($e && !in_array($e, $emails)) $emails[] = $e;
+        }
+    }
+    return $emails;
+}
+
+/** The second signer for this claim: the VP when it is the Treasurer's own. */
+function expGetSigner2EmailsFor(array $b): array {
+    if (!expBatchTreasurerIsClaimant($b)) return expGetSigner2Emails();
+    $emails = [];
+    $db = getDB();
+    foreach (["SELECT DISTINCT user_email FROM exec_roles WHERE role='vice_president'",
+              "SELECT DISTINCT user_email FROM exp_roles  WHERE role='vp'"] as $sql) {
         foreach ($db->query($sql)->fetchAll(PDO::FETCH_COLUMN) as $e) {
             $e = strtolower(trim($e));
             if ($e && !in_array($e, $emails)) $emails[] = $e;

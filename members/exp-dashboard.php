@@ -205,6 +205,7 @@ $statusLabels = [
       <tbody>
         <?php foreach ($claims as $claim):
           $cl    = $claimStatusLabels[$claim['status']] ?? ['label' => $claim['status'], 'color' => '#555', 'bg' => '#eee'];
+          if ($claim['status'] === 'signer1_approved') $cl['label'] = 'Awaiting ' . expBatchSecondSignerRole($claim);
           $cTotal = expBatchTotal((int)$claim['id']);
           $cItems = expBatchGetItems((int)$claim['id']);
           $cAuth  = $claim['status'] === 'signer2_approved';
