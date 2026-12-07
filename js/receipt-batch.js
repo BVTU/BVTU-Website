@@ -43,6 +43,53 @@
     return !!(el && String(el.value).trim());
   }
 
+  /* A receipt that was saved but could not be read. Remembered on its row so
+   * a later upload that does read takes over: the warning clears, the line
+   * is filled from it, and if it is the same file the unread copy is dropped
+   * rather than attached twice. */
+  window.bvtuMarkUnread = function (rowId, path, sha) {
+    var tr = document.getElementById('row-' + rowId);
+    if (!tr || !path) return;
+    var list = rowUnread(tr);
+    list.push({ path: String(path), sha: sha || '' });
+    tr.dataset.unread = JSON.stringify(list);
+  };
+
+  function rowUnread(tr) {
+    try {
+      var l = JSON.parse((tr && tr.dataset.unread) || '[]');
+      return Object.prototype.toString.call(l) === '[object Array]' ? l : [];
+    } catch (e) { return []; }
+  }
+
+  /* Call when an upload on this row has been read, before it is attached.
+   * Clears the row's warning. Returns true when every receipt still on the
+   * line is one that was never read — this reading is then the line's first,
+   * and gets to fill it in. */
+  window.bvtuRowReadOk = function (rowId, sha) {
+    var tr = document.getElementById('row-' + rowId);
+    if (!tr) return false;
+    var unread = rowUnread(tr);
+    var paths = unread.map(function (u) { return u.path; });
+    unread.forEach(function (u) {
+      if (!sha || u.sha !== sha) return;
+      var list = rowReceipts(rowId);
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].path === u.path) { removeRowReceiptAt(rowId, i); break; }
+      }
+    });
+    var allUnread = unread.length > 0 && rowReceipts(rowId).every(function (r) {
+      return paths.indexOf(r.path) !== -1;
+    });
+    delete tr.dataset.unread;
+    var lbl = tr.querySelector('.scan-error-label');
+    if (lbl) lbl.remove();
+    // The amber row came from the failure; a scan's own concern keeps its label.
+    if (!tr.querySelector('.flag-label')) tr.classList.remove('row-flag');
+    if (typeof renderReceipts === 'function') renderReceipts(rowId);
+    return allUnread;
+  };
+
   window.bvtuReceiptBatch = function (fileList) {
     var files = Array.prototype.filter.call(fileList || [], isReceiptFile);
     var skipped = (fileList ? fileList.length : 0) - files.length;

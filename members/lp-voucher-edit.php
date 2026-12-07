@@ -1435,7 +1435,11 @@ function uploadAndScan(file, rowId, allowDup) {
                 // "Scan failed, fill it in by hand" still returns a saved file;
                 // a rejected upload does not, and there is nothing to fill in.
                 if (!data.saved_path) return;
+                bvtuMarkUnread(rowId, data.saved_path, data.sha256);
             }
+            /* Read this time, after an earlier try on the row was not: the
+             * warning goes, and this reading fills the line. */
+            const readReplaces = !(data && data.error) && bvtuRowReadOk(rowId, data.sha256);
             const row = document.getElementById('row-' + rowId);
             if (!row) return;
             /*
@@ -1448,7 +1452,7 @@ function uploadAndScan(file, rowId, allowDup) {
              * just been given. The phone path has always added without
              * rewriting; this is the same rule for the paperclip.
              */
-            const firstOnLine = rowReceipts(rowId).length === 0;
+            const firstOnLine = rowReceipts(rowId).length === 0 || readReplaces;
             if (firstOnLine) {
                 if (data.date)        row.querySelector('[name="expense_date[]"]').value = data.date;
                 if (data.description) row.querySelector('[name="description[]"]').value  = data.description;

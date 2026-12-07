@@ -1268,9 +1268,13 @@ function uploadAndScan(file, rowId, allowDup) {
             if (data && data.error) {
                 showRowScanError(rowId, data.error, !!data.saved_path);
                 if (!data.saved_path) return;   // nothing was stored to attach
+                bvtuMarkUnread(rowId, data.saved_path, data.sha256);
             }
-            const wasFirst = rowReceipts(rowId).length === 0;
-            populateRow(rowId, data);
+            /* Read this time, after an earlier try on the row was not: the
+             * warning goes, and this reading fills the line. */
+            const readReplaces = !(data && data.error) && bvtuRowReadOk(rowId, data.sha256);
+            const wasFirst = rowReceipts(rowId).length === 0 || readReplaces;
+            populateRow(rowId, data, wasFirst);
             /* Kept with the row so the comparison still works next week, when
              * this page has been closed and reopened twice — and only for the
              * receipt those figures actually came off. */
@@ -1302,7 +1306,7 @@ function uploadAndScan(file, rowId, allowDup) {
         });
 }
 
-function populateRow(rowId, data) {
+function populateRow(rowId, data, first) {
     const row = document.getElementById('row-' + rowId);
     if (!row) return;
 
@@ -1312,7 +1316,7 @@ function populateRow(rowId, data) {
      * its own — dropping a $48 claim to the $12 on the slip. The file is
      * still attached below; it just does not get to rewrite the claim.
      */
-    const firstOnLine = rowReceipts(rowId).length === 0;
+    const firstOnLine = first !== undefined ? first : rowReceipts(rowId).length === 0;
     if (!firstOnLine) {
         if (data.saved_path) {
             addRowReceipt(rowId, data.saved_path, data.original_name || data.saved_path);
