@@ -252,6 +252,26 @@ function claudeListModels(): ?array {
     return $cache = $out;
 }
 
+/**
+ * Is this model really gone? The list names models by their full dated ID, so
+ * a short name such as claude-haiku-4-5 is missing from it while still
+ * working. Asking for the model by name settles it: 404 means gone. Anything
+ * else (a network error, a 5xx) is not evidence, and says no.
+ */
+function claudeModelGone(string $model): bool {
+    $ch = curl_init('https://api.anthropic.com/v1/models/' . rawurlencode($model));
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_HTTPHEADER     => ['x-api-key: ' . CLAUDE_API_KEY, 'anthropic-version: 2023-06-01'],
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT        => 15,
+    ]);
+    curl_exec($ch);
+    $http = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    return $http === 404;
+}
+
 /** "opus", "sonnet" or "haiku" — or '' for anything else, which never gets a stand-in. */
 function claudeFamily(string $model): string {
     return preg_match('/^claude-(opus|sonnet|haiku)-/', $model, $m) ? $m[1] : '';
@@ -287,7 +307,7 @@ function claudeWeeklyCheck(bool $force = false): array {
         $list = claudeListModels();
         foreach (CLAUDE_MODELS as $job => $cfg) {
             $note = null;
-            if ($list !== null && !isset($list[$cfg['model']])) {
+            if ($list !== null && !isset($list[$cfg['model']]) && claudeModelGone($cfg['model'])) {
                 $newest = claudeNewestLike($cfg['model']);
                 $note = $cfg['model'] . ' is no longer offered'
                       . ($newest ? '; the newest of its kind is ' . $newest : '') . '.';

@@ -1401,6 +1401,10 @@ function uploadAndScan(file, rowId, allowDup) {
     var prevReceipt = bvtuSnapshotRowReceipt(rowId);
     var scanTr = document.getElementById('row-' + rowId);
     if (scanTr) delete scanTr.dataset.receiptDeclined;
+    /* A new try on this row: the last one's "not read" mark no longer
+     * describes it, and the batch total counts those marks. */
+    var oldErr = scanTr && scanTr.querySelector('.scan-error-label');
+    if (oldErr) oldErr.remove();
 
     /* The fingerprint the server compares against, and the row this upload
      * belongs to so a row cannot be flagged as a duplicate of itself. */
