@@ -145,7 +145,7 @@ function lpRecSeen(array $recs, string $from, string $through): array {
     foreach ($recs as $r) $terms[(int)$r['id']] = lpRecTerms($r);
     foreach (_lpRecLines($from, $through) as $row) {
         $ym   = substr((string)$row['d'], 0, 7);
-        $text = (string)$row['description'] . ' ' . (string)$row['vname'];
+        $text = (string)$row['description'] . ' ' . (string)$row['vname'] . ' ' . (string)$row['vendor'];
         foreach ($terms as $id => $t) {
             if (lpRecTextMatches($text, $t)) $seen[$id][$ym] = true;
         }
@@ -156,20 +156,29 @@ function lpRecSeen(array $recs, string $from, string $through): array {
 /**
  * Expense lines dated $from to $through on vouchers not rejected: d (the
  * expense date, else the day the voucher was made), description, vname (the
- * voucher's name) and amount.
+ * voucher's name), vendor (who the receipt reader saw on the receipt, '' when
+ * it read none) and amount.
  */
 function _lpRecLines(string $from, string $through): array {
-    $s = getDB()->prepare(
-        "SELECT COALESCE(e.expense_date, DATE(v.created_at)) AS d, e.description, v.name AS vname,
-                COALESCE(e.travel_amt,0) + COALESCE(e.meals,0) + COALESCE(e.gifts,0)
-              + COALESCE(e.misc,0) + COALESCE(e.office,0) + COALESCE(e.phone,0) AS amount
-         FROM lp_expenses e
-         JOIN lp_vouchers v ON v.id = e.voucher_id
-         WHERE v.status <> 'rejected'
-           AND COALESCE(e.expense_date, DATE(v.created_at)) >= ?
-           AND COALESCE(e.expense_date, DATE(v.created_at)) <  ?"
-    );
-    $s->execute([$from . '-01', lpRecAddMonths($through, 1) . '-01']);
+    $sql = "SELECT COALESCE(e.expense_date, DATE(v.created_at)) AS d, e.description, v.name AS vname,
+                   %s AS vendor,
+                   COALESCE(e.travel_amt,0) + COALESCE(e.meals,0) + COALESCE(e.gifts,0)
+                 + COALESCE(e.misc,0) + COALESCE(e.office,0) + COALESCE(e.phone,0) AS amount
+            FROM lp_expenses e
+            JOIN lp_vouchers v ON v.id = e.voucher_id
+            WHERE v.status <> 'rejected'
+              AND COALESCE(e.expense_date, DATE(v.created_at)) >= ?
+              AND COALESCE(e.expense_date, DATE(v.created_at)) <  ?";
+    $args = [$from . '-01', lpRecAddMonths($through, 1) . '-01'];
+    try {
+        $s = getDB()->prepare(sprintf($sql, "COALESCE(e.scan_vendor, '')"));
+        $s->execute($args);
+    } catch (PDOException $e) {
+        // scan_vendor arrives with the duplicate-receipt check; without it,
+        // match on the words alone rather than not at all.
+        $s = getDB()->prepare(sprintf($sql, "''"));
+        $s->execute($args);
+    }
     return $s->fetchAll();
 }
 
@@ -237,7 +246,7 @@ function lpRecSuggestions(?array $recs = null): array {
         // Already on the list: any one line matching is enough to say so.
         if (empty($g['listed'])) {
             foreach ($terms as $t) {
-                if (lpRecTextMatches($desc . ' ' . (string)$row['vname'], $t)) { $g['listed'] = true; break; }
+                if (lpRecTextMatches($desc . ' ' . (string)$row['vname'] . ' ' . (string)$row['vendor'], $t)) { $g['listed'] = true; break; }
             }
         }
         unset($g);
