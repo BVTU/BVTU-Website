@@ -322,6 +322,11 @@ function claudeWeeklyCheck(bool $force = false): void {
     $state = claudeStateGet('__weekly');
     $due = $force || !$state || empty($state['alerted_at'])
         || strtotime($state['alerted_at']) < time() - 7 * 86400;
+    // A model changed in CLAUDE_MODELS is checked now, not next week.
+    foreach (CLAUDE_MODELS as $job => $cfg) {
+        $s = claudeStateGet($job);
+        if ($s && $s['configured'] !== $cfg['model']) { $due = true; break; }
+    }
 
     if ($due) {
         // Recorded first, so a slow or failing check does not run on every request.
@@ -363,8 +368,9 @@ function claudeWarnings(): array {
     $warnings = [];
     foreach (CLAUDE_MODELS as $job => $cfg) {
         $s = claudeStateGet($job);
-        if (!$s) continue;
-        if (!empty($s['standin']) && $s['configured'] === $cfg['model']) {
+        // Written about a model that has since been replaced: no longer true.
+        if (!$s || $s['configured'] !== $cfg['model']) continue;
+        if (!empty($s['standin'])) {
             $warnings[$job] = $cfg['model'] . ' retired; running on ' . $s['standin'] . ' until it is replaced.';
         } elseif (!empty($s['note'])) {
             $warnings[$job] = $s['note'];
