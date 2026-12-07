@@ -64,8 +64,8 @@
 
   /* Call when an upload on this row has been read, before it is attached.
    * Clears the row's warning. Returns true when every receipt still on the
-   * line is one that was never read — this reading is then the line's first,
-   * and gets to fill it in. */
+   * line is one that was never read and no amounts have been typed in — this
+   * reading is then the line's first, and gets to fill it in. */
   window.bvtuRowReadOk = function (rowId, sha) {
     var tr = document.getElementById('row-' + rowId);
     if (!tr) return false;
@@ -81,13 +81,20 @@
     var allUnread = unread.length > 0 && rowReceipts(rowId).every(function (r) {
       return paths.indexOf(r.path) !== -1;
     });
+    /* Figures typed in by hand, as the warning asked, are the claim. The
+     * reading is then attached beside them and compared, never written over
+     * or added to them. */
+    var typed = ['travel_amt', 'meals', 'gifts', 'misc', 'office', 'phone'].some(function (k) {
+      var el = tr.querySelector('[name="' + k + '[]"]');
+      return el && parseFloat(el.value) > 0;
+    });
     delete tr.dataset.unread;
     var lbl = tr.querySelector('.scan-error-label');
     if (lbl) lbl.remove();
     // The amber row came from the failure; a scan's own concern keeps its label.
     if (!tr.querySelector('.flag-label')) tr.classList.remove('row-flag');
     if (typeof renderReceipts === 'function') renderReceipts(rowId);
-    return allUnread;
+    return allUnread && !typed;
   };
 
   /* The receipt the line's figures came off goes first: the first receipt is
