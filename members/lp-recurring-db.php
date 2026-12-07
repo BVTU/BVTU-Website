@@ -132,10 +132,14 @@ function lpRecFold(string $text): string {
 }
 
 function lpRecTextMatches(string $text, array $terms): bool {
-    $text = ' ' . lpRecFold($text) . ' ';
+    $plain  = mb_strtolower($text);
+    $folded = lpRecFold($text);
     foreach ($terms as $t) {
-        $t = lpRecFold($t);
-        if ($t !== '' && strpos($text, $t) !== false) return true;
+        // As typed first, so a word the fold would empty (東京通信) still matches.
+        $t = mb_strtolower(trim((string)$t));
+        if ($t !== '' && mb_strpos($plain, $t) !== false) return true;
+        $f = lpRecFold($t);
+        if ($f !== '' && strpos($folded, $f) !== false) return true;
     }
     return false;
 }
