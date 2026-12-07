@@ -89,10 +89,14 @@
     /* Figures typed in by hand, as the warning asked, are the claim. The
      * reading is then attached beside them and compared, never written over
      * or added to them. */
-    var typed = ['travel_amt', 'meals', 'gifts', 'misc', 'office', 'phone'].some(function (k) {
-      var el = tr.querySelector('[name="' + k + '[]"]');
-      return el && parseFloat(el.value) > 0;
-    });
+    // The visible amount counts too: typed before a category is chosen, it
+    // has not reached the six category fields yet.
+    var shown = document.getElementById('amt-' + rowId);
+    var typed = (shown && parseFloat(shown.value) > 0) ||
+      ['travel_amt', 'meals', 'gifts', 'misc', 'office', 'phone'].some(function (k) {
+        var el = tr.querySelector('[name="' + k + '[]"]');
+        return el && parseFloat(el.value) > 0;
+      });
     delete tr.dataset.unread;
     var lbl = tr.querySelector('.scan-error-label');
     if (lbl) lbl.remove();
