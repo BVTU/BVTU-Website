@@ -32,6 +32,7 @@ $_SESSION['ca_ask_times'][] = $now;
 // ── Load config ───────────────────────────────────────────────────────────────
 $configPath = __DIR__ . '/members/config.php';
 if (file_exists($configPath)) require_once $configPath;
+require_once __DIR__ . '/members/claude.php';
 
 $claudeKey = defined('CLAUDE_API_KEY') ? CLAUDE_API_KEY : '';
 if (!$claudeKey) {
@@ -169,42 +170,20 @@ $messages[] = ['role' => 'user', 'content' => $currentMsg];
  * fallbacks: a refused request otherwise just stops; "default" routes it on
  * by refusal category so there is no model list here to go stale.
  */
-$claudePayload = json_encode([
-    'model'         => 'claude-opus-5-5',
-    'max_tokens'    => 8000,
-    'system'        => $systemPrompt,
-    'messages'      => $messages,
-    'output_config' => ['effort' => 'medium'],
-    'fallbacks'     => 'default',
-]);
+// Model, effort and refusal fallbacks are set for 'contract' in members/claude.php.
+$claudeRes = claudeCall('contract', [
+    'max_tokens' => 8000,
+    'system'     => $systemPrompt,
+    'messages'   => $messages,
+], ['timeout' => 120]); // thinking takes time; 30s cut off answers still being written
 
-$claudeCh = curl_init('https://api.anthropic.com/v1/messages');
-curl_setopt_array($claudeCh, [
-    CURLOPT_POST           => true,
-    CURLOPT_POSTFIELDS     => $claudePayload,
-    CURLOPT_RETURNTRANSFER => true,
-    // Thinking takes time; 30s cut off answers that were still being written.
-    CURLOPT_TIMEOUT        => 120,
-    CURLOPT_CONNECTTIMEOUT => 10,
-    CURLOPT_HTTPHEADER     => [
-        'Content-Type: application/json',
-        "x-api-key: {$claudeKey}",
-        'anthropic-version: 2023-06-01',
-        // Over raw HTTP the beta goes in this header; 'betas' in the body is
-        // the SDKs' way of setting the same thing.
-        'anthropic-beta: server-side-fallback-2026-07-01',
-    ],
-]);
-$claudeResp = curl_exec($claudeCh);
-curl_close($claudeCh);
-
-if (!$claudeResp) {
+if ($claudeRes['http'] === 0) {
     http_response_code(503);
     echo json_encode(['error' => 'AI is temporarily unavailable — please try again.']);
     exit;
 }
 
-$claudeData = json_decode($claudeResp, true);
+$claudeData = $claudeRes['data'];
 
 if (isset($claudeData['error'])) {
     http_response_code(503);

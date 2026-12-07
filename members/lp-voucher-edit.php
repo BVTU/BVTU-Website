@@ -1363,8 +1363,11 @@ function handleRowScan(input, rowId) {
     uploadAndScan(input.files[0], rowId);
 }
 
-/** Put a failed upload where the person who dropped the file is looking. */
-function showRowScanError(rowId, message) {
+/** Put a failed upload where the person who dropped the file is looking.
+ *  kept: the file was saved and only the reading failed, which is not the
+ *  same as "Upload failed" — saying so sent people looking for a broken
+ *  upload when the receipt was on the line all along. */
+function showRowScanError(rowId, message, kept) {
     var tr = document.getElementById('row-' + rowId);
     if (tr) {
         tr.classList.add('row-flag');
@@ -1378,7 +1381,7 @@ function showRowScanError(rowId, message) {
             el.className = 'scan-error-label';
             el.style.cssText = 'margin-top:.15rem;font-size:.68rem;color:#92400e;';
             el.title = message;
-            el.textContent = '\u26A0 ' + (message.length > 28 ? 'Upload failed' : message);
+            el.textContent = '\u26A0 ' + (message.length > 28 ? (kept ? 'Not read \u2014 fill in' : 'Not uploaded') : message);
             wrap.appendChild(el);
         }
     }
@@ -1422,7 +1425,7 @@ function uploadAndScan(file, rowId, allowDup) {
                 return;
             }
             if (data && data.error) {
-                showRowScanError(rowId, data.error);
+                showRowScanError(rowId, data.error, !!data.saved_path);
                 // "Scan failed, fill it in by hand" still returns a saved file;
                 // a rejected upload does not, and there is nothing to fill in.
                 if (!data.saved_path) return;

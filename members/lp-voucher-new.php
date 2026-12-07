@@ -1192,8 +1192,11 @@ function showLocalPreview(rowId, file) {
     reader.readAsDataURL(file);
 }
 
-/** Put a failed upload where the person who dropped the file is looking. */
-function showRowScanError(rowId, message) {
+/** Put a failed upload where the person who dropped the file is looking.
+ *  kept: the file was saved and only the reading failed, which is not the
+ *  same as "Upload failed" — saying so sent people looking for a broken
+ *  upload when the receipt was on the line all along. */
+function showRowScanError(rowId, message, kept) {
     var tr = document.getElementById('row-' + rowId);
     if (tr) {
         tr.classList.add('row-flag');
@@ -1207,7 +1210,7 @@ function showRowScanError(rowId, message) {
             el.className = 'scan-error-label';
             el.style.cssText = 'margin-top:.15rem;font-size:.68rem;color:#92400e;';
             el.title = message;
-            el.textContent = '⚠ ' + (message.length > 28 ? 'Upload failed' : message);
+            el.textContent = '⚠ ' + (message.length > 28 ? (kept ? 'Not read \u2014 fill in' : 'Not uploaded') : message);
             wrap.appendChild(el);
         }
     }
@@ -1257,7 +1260,7 @@ function uploadAndScan(file, rowId, allowDup) {
             // the spinner stopped and nothing happened. Eight different failures
             // on the server all ended here and said nothing.
             if (data && data.error) {
-                showRowScanError(rowId, data.error);
+                showRowScanError(rowId, data.error, !!data.saved_path);
                 if (!data.saved_path) return;   // nothing was stored to attach
             }
             const wasFirst = rowReceipts(rowId).length === 0;

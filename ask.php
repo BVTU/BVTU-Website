@@ -33,6 +33,7 @@ $_SESSION['ask_times'][] = $now;
 // ── Load config ───────────────────────────────────────────────────────────────
 $configPath = __DIR__ . '/members/config.php';
 if (file_exists($configPath)) require_once $configPath;
+require_once __DIR__ . '/members/claude.php';
 
 $claudeKey = defined('CLAUDE_API_KEY') ? CLAUDE_API_KEY : '';
 if (!$claudeKey) {
@@ -189,36 +190,20 @@ $userMessage = $context
     : "Member question: {$q}\n\n(No relevant pages were found in the search index for this query. Answer based on general BC teachers' union knowledge, and note that the member should verify specifics with BVTU directly.)";
 
 // ── Call Claude API ───────────────────────────────────────────────────────────
-$claudePayload = json_encode([
-    'model'      => 'claude-haiku-4-5',
+// Model set for 'ask' in members/claude.php.
+$claudeRes = claudeCall('ask', [
     'max_tokens' => 400,
     'system'     => $systemPrompt,
     'messages'   => [['role' => 'user', 'content' => $userMessage]],
-]);
+], ['timeout' => 30]);
 
-$claudeCh = curl_init('https://api.anthropic.com/v1/messages');
-curl_setopt_array($claudeCh, [
-    CURLOPT_POST           => true,
-    CURLOPT_POSTFIELDS     => $claudePayload,
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_TIMEOUT        => 30,
-    CURLOPT_CONNECTTIMEOUT => 10,
-    CURLOPT_HTTPHEADER     => [
-        'Content-Type: application/json',
-        "x-api-key: {$claudeKey}",
-        'anthropic-version: 2023-06-01',
-    ],
-]);
-$claudeResp = curl_exec($claudeCh);
-curl_close($claudeCh);
-
-if (!$claudeResp) {
+if ($claudeRes['http'] === 0) {
     http_response_code(503);
     echo json_encode(['error' => 'AI is temporarily unavailable — please try again.']);
     exit;
 }
 
-$claudeData = json_decode($claudeResp, true);
+$claudeData = $claudeRes['data'];
 
 // Handle API-level errors (bad key, quota, etc.)
 if (isset($claudeData['error'])) {
@@ -227,7 +212,8 @@ if (isset($claudeData['error'])) {
     exit;
 }
 
-$answer = $claudeData['content'][0]['text'] ?? '';
+// The text blocks, never a thinking block a newer model may put first.
+$answer = $claudeRes['text'];
 if (!$answer) {
     http_response_code(503);
     echo json_encode(['error' => 'AI returned an empty response.']);

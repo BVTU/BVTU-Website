@@ -7,6 +7,7 @@
  */
 require_once __DIR__ . '/exp-db.php';
 require_once __DIR__ . '/scan-concerns.php';
+require_once __DIR__ . '/claude.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
@@ -113,34 +114,13 @@ if (defined('CLAUDE_API_KEY')) {
             . scanPairPrompt() . ' '
             . scanConcernPrompt();
 
-    $payload = json_encode([
-        'model'      => 'claude-sonnet-4-5',
-        'max_tokens' => 400,
+    $scan = claudeCall('receipts', [
+        'max_tokens' => 2000,
         'messages'   => [['role' => 'user', 'content' => [$contentBlock, ['type' => 'text', 'text' => $prompt]]]],
-    ]);
+    ], ['timeout' => 45]);
 
-    $ch = curl_init('https://api.anthropic.com/v1/messages');
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => $payload,
-        CURLOPT_HTTPHEADER     => [
-            'x-api-key: ' . CLAUDE_API_KEY,
-            'anthropic-version: 2023-06-01',
-            'content-type: application/json',
-        ],
-        CURLOPT_TIMEOUT => 30,
-    ]);
-    $response = curl_exec($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    curl_close($ch);
-
-    if ($httpCode === 200 && $response) {
-        $claudeData = json_decode($response, true);
-        $rawText    = $claudeData['content'][0]['text'] ?? '';
-        $rawText    = preg_replace('/^```json\s*/i', '', trim($rawText));
-        $rawText    = preg_replace('/\s*```$/', '', $rawText);
-        $extracted  = json_decode($rawText, true);
+    if ($scan['ok']) {
+        $extracted  = claudeJson($scan['text']);
 
         if (is_array($extracted)) {
             $flag = null;

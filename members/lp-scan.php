@@ -15,6 +15,7 @@
  */
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/scan-concerns.php';
+require_once __DIR__ . '/claude.php';
 require_once __DIR__ . '/lp-db.php';
 require_once __DIR__ . '/lp-dupes.php';
 
@@ -211,33 +212,15 @@ For description: write a concise 3-7 word description of what was purchased (e.g
 {$concernRules}
 PROMPT;
 
-$payload = json_encode([
-    'model'      => 'claude-sonnet-4-5',
-    'max_tokens' => 600,
+$scan = claudeCall('receipts', [
+    'max_tokens' => 2000,
     'messages'   => [[
         'role'    => 'user',
         'content' => [$contentBlock, ['type' => 'text', 'text' => $prompt]],
     ]],
-]);
+], ['timeout' => 45]);
 
-$ch = curl_init('https://api.anthropic.com/v1/messages');
-curl_setopt_array($ch, [
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_POST           => true,
-    CURLOPT_POSTFIELDS     => $payload,
-    CURLOPT_HTTPHEADER     => [
-        'x-api-key: '         . CLAUDE_API_KEY,
-        'anthropic-version: 2023-06-01',
-        'content-type: application/json',
-    ],
-    CURLOPT_TIMEOUT => 30,
-]);
-
-$response = curl_exec($ch);
-$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-curl_close($ch);
-
-if ($httpCode !== 200 || !$response) {
+if (!$scan['ok']) {
     echo json_encode([
         'error'         => 'Receipt scan failed — fill in fields manually.',
         'saved_path'    => $savedName,
@@ -246,14 +229,7 @@ if ($httpCode !== 200 || !$response) {
     ]);
     exit;
 }
-
-$claudeData = json_decode($response, true);
-$rawText    = $claudeData['content'][0]['text'] ?? '';
-
-// Strip markdown fences
-$rawText = preg_replace('/^```json\s*/i', '', trim($rawText));
-$rawText = preg_replace('/\s*```$/', '', $rawText);
-$extracted = json_decode($rawText, true);
+$extracted = claudeJson($scan['text']);
 
 if (!is_array($extracted)) {
     echo json_encode([

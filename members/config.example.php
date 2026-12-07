@@ -28,6 +28,9 @@ define('SESSION_SECRET', 'change-this-to-a-long-random-string-xyz');
 
 // ── Claude API (for ask.php, ca-ask.php, Pro-D receipt scanning) ─────────────
 // define('CLAUDE_API_KEY', 'sk-ant-...');
+// Who is emailed when a Claude model retires or the site switches to a stand-in
+// (see members/claude.php). Falls back to TOKEN_ALERT_EMAIL, then the admin emails.
+// define('CLAUDE_ALERT_EMAIL', 'lp54@bctf.ca');
 
 // ── Pro-D Portal ──────────────────────────────────────────────────────────────
 // Email that gets admin access to the Pro-D review queue (approve/reject claims).

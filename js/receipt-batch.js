@@ -72,6 +72,13 @@
           var added = jobs.filter(attached).length;
           var msg = (added === jobs.length ? '✅ ' : '⚠ ') + added + ' of ' + jobs.length
                   + (jobs.length === 1 ? ' receipt' : ' receipts') + ' added';
+          /* Attached but not read: the row says why, and this keeps the
+           * batch total from reading as though nothing went wrong. */
+          var unread = jobs.filter(function (j) {
+            var w = document.getElementById('receipt-wrap-' + j.id);
+            return attached(j) && w && w.querySelector('.scan-error-label');
+          }).length;
+          if (unread) msg = msg.replace(/^✅/, '⚠') + ' · ' + unread + ' not read — fill in by hand';
           if (skipped) msg += ' · ' + skipped + ' not a photo or PDF';
           if (typeof showToast === 'function') showToast(msg);
         } else {

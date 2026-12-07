@@ -21,6 +21,7 @@
  * once and forgotten.
  */
 require_once __DIR__ . '/collab-grant-db.php';
+require_once __DIR__ . '/claude.php';
 
 /** What the reader is asked to return. Every field required, so a missing one
  *  is a schema failure rather than a silent gap. */
@@ -105,12 +106,10 @@ List any invoice-level adjustments below the subtotal (for example "Less 50% for
 The scan may have small OCR-style flaws (a missing space, O for 0). Read through them, but never guess a name or amount you cannot see.
 PROMPT;
 
-    $payload = json_encode([
-        'model'      => 'claude-opus-5-5',
-        'max_tokens' => 16000,
-        // If a safety classifier declines, the API retries on its own fallback
-        // model inside the same call rather than returning nothing.
-        'fallbacks'  => 'default',
+    @set_time_limit(240);
+    // Model, effort and refusal fallbacks are set for 'invoices' in claude.php.
+    $res = claudeCall('invoices', [
+        'max_tokens'    => 16000,
         'output_config' => [
             'effort' => 'low',   // transcription, not reasoning
             'format' => ['type' => 'json_schema', 'schema' => cgInvoiceSchema()],
@@ -119,42 +118,18 @@ PROMPT;
             'role'    => 'user',
             'content' => [$block, ['type' => 'text', 'text' => $prompt]],
         ]],
-    ]);
+    ], ['timeout' => 200, 'version' => '2026-10-21']);
 
-    @set_time_limit(240);
-    $ch = curl_init('https://api.anthropic.com/v1/messages');
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST           => true,
-        CURLOPT_POSTFIELDS     => $payload,
-        CURLOPT_HTTPHEADER     => [
-            'x-api-key: ' . CLAUDE_API_KEY,
-            'anthropic-version: 2026-10-21',
-            'anthropic-beta: server-side-fallback-2026-07-01',
-            'content-type: application/json',
-        ],
-        CURLOPT_TIMEOUT => 200,
-    ]);
-    $response = curl_exec($ch);
-    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $curlErr  = curl_error($ch);
-    curl_close($ch);
-
-    if ($response === false || $httpCode !== 200) {
-        error_log('cgReadInvoiceFile: HTTP ' . $httpCode . ' ' . $curlErr . ' ' . substr((string)$response, 0, 500));
-        return ['error' => 'The invoice could not be read just now (' . ($httpCode ?: 'no connection') . '). Try again, or enter the costs by hand.'];
-    }
-    $msg = json_decode((string)$response, true);
-    if (($msg['stop_reason'] ?? '') === 'refusal') {
+    if ($res['stop'] === 'refusal') {
         return ['error' => 'The reader declined this file. Enter the costs by hand.'];
     }
-    if (($msg['stop_reason'] ?? '') === 'max_tokens') {
+    if ($res['stop'] === 'max_tokens') {
         return ['error' => 'The invoice was too long to read in one go. Try uploading fewer pages.'];
     }
-    $text = '';
-    foreach ($msg['content'] ?? [] as $b) {
-        if (($b['type'] ?? '') === 'text') { $text .= $b['text']; }
+    if (!$res['ok']) {
+        return ['error' => 'The invoice could not be read just now (' . ($res['http'] ?: 'no connection') . '). Try again, or enter the costs by hand.'];
     }
+    $text = $res['text'];
     $out = json_decode($text, true);
     if (!is_array($out) || !isset($out['invoices']) || !is_array($out['invoices'])) {
         error_log('cgReadInvoiceFile: unreadable reply ' . substr($text, 0, 500));

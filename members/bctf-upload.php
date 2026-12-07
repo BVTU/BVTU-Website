@@ -9,6 +9,7 @@
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/exec-db.php';
 require_once __DIR__ . '/bctf-db.php';
+require_once __DIR__ . '/claude.php';
 
 header('Content-Type: application/json');
 
@@ -61,9 +62,9 @@ if (defined('CLAUDE_API_KEY') && CLAUDE_API_KEY) {
     // Claude's vision input caps at 5MB per image; skip the call rather than
     // send something that will be rejected.
     if (filesize($dest) <= 5 * 1024 * 1024) {
-        $payload = json_encode([
-            'model'      => 'claude-opus-5',
-            'max_tokens' => 200,
+        $scan = claudeCall('bctf_form', [
+            // Room to think as well as answer: thinking is paid out of this.
+            'max_tokens' => 2000,
             // Structured output beats parsing prose or stripping code fences.
             'output_config' => [
                 'format' => [
@@ -97,28 +98,10 @@ if (defined('CLAUDE_API_KEY') && CLAUDE_API_KEY) {
                       . "blurry or the surname is not visible, return an empty string rather than guessing."],
                 ],
             ]],
-        ]);
+        ], ['timeout' => 45]);
 
-        $ch = curl_init('https://api.anthropic.com/v1/messages');
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_POST           => true,
-            CURLOPT_POSTFIELDS     => $payload,
-            CURLOPT_HTTPHEADER     => [
-                'x-api-key: ' . CLAUDE_API_KEY,
-                'anthropic-version: 2023-06-01',
-                'content-type: application/json',
-            ],
-            CURLOPT_TIMEOUT => 45,
-        ]);
-        $response = curl_exec($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-
-        if ($httpCode === 200 && $response) {
-            $data = json_decode($response, true);
-            $text = $data['content'][0]['text'] ?? '';
-            $parsed = json_decode($text, true);
+        if ($scan['ok']) {
+            $parsed = json_decode($scan['text'], true);
             $candidate = is_array($parsed) ? ($parsed['last_name'] ?? null) : null;
             if (is_string($candidate) && trim($candidate) !== '') {
                 $lastName  = trim($candidate);

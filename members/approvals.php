@@ -18,6 +18,7 @@
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/exp-db.php';
 require_once __DIR__ . '/lp-db.php';
+require_once __DIR__ . '/claude.php';
 
 requireLogin();
 $member = getMember();
@@ -35,6 +36,11 @@ if (!expCanReview($email) && !lpCanReview($email)) {
 
 $notice = $_GET['notice'] ?? '';
 $error  = $_GET['error']  ?? '';
+
+// A Claude model retired or retiring. Runs the weekly check if it is due.
+$claudeWarnings = claudeWeeklyCheck();
+$claudeJobNames = ['receipts' => 'Receipt reading', 'bctf_form' => 'BCTF form reading',
+                   'invoices' => 'Invoice reading', 'ask' => 'Ask search', 'contract' => 'Contract Assistant'];
 
 // Who may do what
 $canSign1    = expIsEligibleSigner1($email);   // President — member claims
@@ -257,6 +263,9 @@ function _signedLine(array $r, string $role1, string $role2): string {
 
   <?php if ($notice): ?><div class="notice">&#x2713; <?= htmlspecialchars($notice) ?></div><?php endif; ?>
   <?php if ($error):  ?><div class="error-box">&#x26A0; <?= htmlspecialchars($error) ?></div><?php endif; ?>
+  <?php foreach ($claudeWarnings as $job => $why): ?>
+    <div class="error-box">&#x26A0; <?= htmlspecialchars(($claudeJobNames[$job] ?? $job) . ': ' . $why) ?></div>
+  <?php endforeach; ?>
 
   <?php if ($waiting === 0): ?>
     <div class="all-clear">&#x2713; Nothing needs you right now.</div>
