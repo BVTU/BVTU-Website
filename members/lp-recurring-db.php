@@ -517,7 +517,9 @@ function lpRecMonthlyCheck(): void {
 }
 
 function lpRecSendEmail(array $missing, string $month): bool {
-    $to = function_exists('expGetSigner1Emails') ? expGetSigner1Emails() : [];
+    // Both role tables; the configured admin address only when neither names anyone.
+    $to = lpGetPresidentEmails();
+    if (!$to && function_exists('expGetSigner1Emails')) $to = expGetSigner1Emails();
     if (!$to) return false;
     $siteUrl = defined('SITE_URL') ? SITE_URL : 'https://bvtu.ca';
     $rows = '';
