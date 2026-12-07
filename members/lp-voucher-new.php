@@ -1275,6 +1275,7 @@ function uploadAndScan(file, rowId, allowDup) {
             const readReplaces = !(data && data.error) && bvtuRowReadOk(rowId, data.sha256);
             const wasFirst = rowReceipts(rowId).length === 0 || readReplaces;
             populateRow(rowId, data, wasFirst);
+            if (readReplaces && data.saved_path) bvtuMakePrimary(rowId, data.saved_path);
             /* Kept with the row so the comparison still works next week, when
              * this page has been closed and reopened twice — and only for the
              * receipt those figures actually came off. */

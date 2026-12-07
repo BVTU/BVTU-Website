@@ -90,6 +90,21 @@
     return allUnread;
   };
 
+  /* The receipt the line's figures came off goes first: the first receipt is
+   * the one the saved fingerprint and scan fields belong to, and removing it
+   * is what clears them. An unread receipt it took over from stays, after it. */
+  window.bvtuMakePrimary = function (rowId, path) {
+    var list = rowReceipts(rowId);
+    for (var i = 1; i < list.length; i++) {
+      if (list[i].path === path) {
+        list.unshift(list.splice(i, 1)[0]);
+        setRowReceipts(rowId, list);
+        if (typeof renderReceipts === 'function') renderReceipts(rowId);
+        return;
+      }
+    }
+  };
+
   window.bvtuReceiptBatch = function (fileList) {
     var files = Array.prototype.filter.call(fileList || [], isReceiptFile);
     var skipped = (fileList ? fileList.length : 0) - files.length;

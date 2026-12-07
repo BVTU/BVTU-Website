@@ -1470,6 +1470,7 @@ function uploadAndScan(file, rowId, allowDup) {
                 // on which button you reached for.
                 addRowReceipt(rowId, data.saved_path, data.original_name || data.saved_path);
                 renderReceipts(rowId);
+                if (readReplaces) bvtuMakePrimary(rowId, data.saved_path);
             }
             syncRowFromHidden(rowId);
             /* Kept with the row so the comparison still works next week, when
