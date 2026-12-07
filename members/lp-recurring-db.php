@@ -46,6 +46,11 @@ function lpRecEnsureTables(): void {
         skipped_at    DATETIME     DEFAULT CURRENT_TIMESTAMP,
         PRIMARY KEY (recurring_id, period)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $db->exec("CREATE TABLE IF NOT EXISTS lp_recurring_dismissed (
+        term          VARCHAR(80)  NOT NULL PRIMARY KEY,
+        dismissed_by  VARCHAR(255),
+        dismissed_at  DATETIME     DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $db->exec("CREATE TABLE IF NOT EXISTS lp_recurring_state (
         k           VARCHAR(40)  NOT NULL PRIMARY KEY,
         v           VARCHAR(40)  NOT NULL DEFAULT '',
@@ -136,18 +141,9 @@ function lpRecSeen(array $recs, string $from, string $through): array {
     $seen = [];
     foreach ($recs as $r) $seen[(int)$r['id']] = [];
     if (!$recs) return $seen;
-    $s = getDB()->prepare(
-        "SELECT COALESCE(e.expense_date, DATE(v.created_at)) AS d, e.description, v.name AS vname
-         FROM lp_expenses e
-         JOIN lp_vouchers v ON v.id = e.voucher_id
-         WHERE v.status <> 'rejected'
-           AND COALESCE(e.expense_date, DATE(v.created_at)) >= ?
-           AND COALESCE(e.expense_date, DATE(v.created_at)) <  ?"
-    );
-    $s->execute([$from . '-01', lpRecAddMonths($through, 1) . '-01']);
     $terms = [];
     foreach ($recs as $r) $terms[(int)$r['id']] = lpRecTerms($r);
-    foreach ($s->fetchAll() as $row) {
+    foreach (_lpRecLines($from, $through) as $row) {
         $ym   = substr((string)$row['d'], 0, 7);
         $text = (string)$row['description'] . ' ' . (string)$row['vname'];
         foreach ($terms as $id => $t) {
@@ -155,6 +151,143 @@ function lpRecSeen(array $recs, string $from, string $through): array {
         }
     }
     return $seen;
+}
+
+/**
+ * Expense lines dated $from to $through on vouchers not rejected: d (the
+ * expense date, else the day the voucher was made), description, vname (the
+ * voucher's name) and amount.
+ */
+function _lpRecLines(string $from, string $through): array {
+    $s = getDB()->prepare(
+        "SELECT COALESCE(e.expense_date, DATE(v.created_at)) AS d, e.description, v.name AS vname,
+                COALESCE(e.travel_amt,0) + COALESCE(e.meals,0) + COALESCE(e.gifts,0)
+              + COALESCE(e.misc,0) + COALESCE(e.office,0) + COALESCE(e.phone,0) AS amount
+         FROM lp_expenses e
+         JOIN lp_vouchers v ON v.id = e.voucher_id
+         WHERE v.status <> 'rejected'
+           AND COALESCE(e.expense_date, DATE(v.created_at)) >= ?
+           AND COALESCE(e.expense_date, DATE(v.created_at)) <  ?"
+    );
+    $s->execute([$from . '-01', lpRecAddMonths($through, 1) . '-01']);
+    return $s->fetchAll();
+}
+
+// ── Suggestions ─────────────────────────────────────────────────────────────
+
+/** A suggestion needs a word seen in at least this many different months. */
+const LPREC_SUGGEST_MIN_MONTHS = 3;
+
+/**
+ * Words that start a description without naming who was paid: months,
+ * filler, and the expenses that recur without being a subscription.
+ */
+const LPREC_SUGGEST_IGNORE = [
+    'the', 'and', 'for', 'from', 'with', 'monthly', 'month', 'annual', 'yearly', 'bill', 'invoice',
+    'payment', 'subscription', 'bvtu', 'union', 'local', 'reimbursement', 'expense', 'expenses',
+    'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september',
+    'october', 'november', 'december', 'jan', 'feb', 'mar', 'apr', 'jun', 'jul', 'aug', 'sep',
+    'sept', 'oct', 'nov', 'dec',
+    'mileage', 'travel', 'parking', 'gas', 'fuel', 'meal', 'meals', 'lunch', 'dinner',
+    'breakfast', 'coffee', 'snacks', 'food', 'catering', 'hotel', 'taxi', 'ferry', 'flight',
+];
+
+/**
+ * The word a description is grouped under: its first word that could name
+ * who was paid. Original casing kept for showing; compared lowercased.
+ * Returns ['key' => lowercase, 'shown' => as typed] or null.
+ */
+function lpRecSuggestKey(string $description): ?array {
+    if (!preg_match_all('/[\p{L}][\p{L}\p{N}+.&\']*/u', $description, $m)) return null;
+    foreach ($m[0] as $w) {
+        $w = rtrim($w, ".'");
+        $k = mb_strtolower($w);
+        if (mb_strlen($k) < 3 || in_array($k, LPREC_SUGGEST_IGNORE, true)) continue;
+        return ['key' => $k, 'shown' => $w];
+    }
+    return null;
+}
+
+/**
+ * Charges that look recurring and are not on the list yet: a word that starts
+ * expense lines in LPREC_SUGGEST_MIN_MONTHS or more different months of the
+ * past year, none of whose lines an existing recurring expense already
+ * matches, and not dismissed. Most months first.
+ *
+ * Each: key, name, example (the commonest description), months (sorted
+ * 'YYYY-MM' list), amount (the median line).
+ */
+function lpRecSuggestions(?array $recs = null): array {
+    $through = lpRecMonth();
+    $from    = lpRecAddMonths($through, -(LPREC_LOOKBACK_MONTHS - 1));
+    $recs    = $recs ?? lpRecAll();
+    $terms   = array_map('lpRecTerms', $recs);
+    $gone    = lpRecDismissed();
+
+    $groups = [];
+    foreach (_lpRecLines($from, $through) as $row) {
+        $desc = trim((string)$row['description']);
+        $k = lpRecSuggestKey($desc);
+        if (!$k || isset($gone[$k['key']])) continue;
+        $g = &$groups[$k['key']];
+        $g['months'][substr((string)$row['d'], 0, 7)] = true;
+        $g['amounts'][] = (float)$row['amount'];
+        $g['shown'][$k['shown']] = ($g['shown'][$k['shown']] ?? 0) + 1;
+        $g['descs'][$desc] = ($g['descs'][$desc] ?? 0) + 1;
+        // Already on the list: any one line matching is enough to say so.
+        if (empty($g['listed'])) {
+            foreach ($terms as $t) {
+                if (lpRecTextMatches($desc . ' ' . (string)$row['vname'], $t)) { $g['listed'] = true; break; }
+            }
+        }
+        unset($g);
+    }
+
+    $out = [];
+    foreach ($groups as $key => $g) {
+        if (!empty($g['listed']) || count($g['months']) < LPREC_SUGGEST_MIN_MONTHS) continue;
+        arsort($g['shown']);
+        arsort($g['descs']);
+        $amounts = $g['amounts'];
+        sort($amounts);
+        $n   = count($amounts);
+        $mid = intdiv($n, 2);
+        $median = $n % 2 ? $amounts[$mid] : ($amounts[$mid - 1] + $amounts[$mid]) / 2;
+        $months = array_keys($g['months']);
+        sort($months);
+        $out[] = [
+            'key'     => (string)$key,
+            'name'    => (string)array_key_first($g['shown']),
+            'example' => (string)array_key_first($g['descs']),
+            'months'  => $months,
+            'amount'  => round($median, 2),
+        ];
+    }
+    usort($out, fn($a, $b) => count($b['months']) <=> count($a['months']) ?: strcmp($a['key'], $b['key']));
+    return $out;
+}
+
+/** Dismissed suggestion words: [key => true]. */
+function lpRecDismissed(): array {
+    $out = [];
+    foreach (getDB()->query("SELECT term FROM lp_recurring_dismissed")->fetchAll() as $r) {
+        $out[(string)$r['term']] = true;
+    }
+    return $out;
+}
+
+function lpRecDismiss(string $key, string $by): void {
+    $key = mb_strtolower(trim($key));
+    if ($key === '' || mb_strlen($key) > 80) throw new RuntimeException('That suggestion could not be read.');
+    $db = getDB();
+    $s  = $db->prepare("SELECT COUNT(*) FROM lp_recurring_dismissed WHERE term=?");
+    $s->execute([$key]);
+    if ((int)$s->fetchColumn() > 0) return;
+    try {
+        $db->prepare("INSERT INTO lp_recurring_dismissed (term, dismissed_by) VALUES (?,?)")->execute([$key, $by]);
+    } catch (PDOException $e) {
+        // Dismissed by a second click meanwhile.
+    }
 }
 
 // ── The list ────────────────────────────────────────────────────────────────

@@ -42,6 +42,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 lpRecUnskip($id, (string)($_POST['period'] ?? ''));
                 $notice = 'Checking ' . lpRecMonthLabel((string)($_POST['period'] ?? '')) . ' again.';
                 break;
+            case 'dismiss':
+                lpRecDismiss((string)($_POST['key'] ?? ''), $member['email']);
+                $notice = 'Dismissed.';
+                break;
             default:
                 throw new RuntimeException('Nothing was changed.');
         }
@@ -71,6 +75,23 @@ $editId = isset($formIn) ? (int)($formIn['id'] ?? 0) : (int)($_GET['edit'] ?? 0)
 $edit   = $editId > 0 ? lpRecGet($editId) : null;
 if ($editId > 0 && !$edit) $editId = 0;
 $f = isset($formIn) ? $formIn : ($edit ?: []);
+
+// Charges that look recurring and are not on the list. Add fills the form in.
+$suggestions = [];
+try {
+    $suggestions = lpRecSuggestions($recs);
+} catch (Throwable $e) {
+    error_log('lp-recurring suggestions: ' . $e->getMessage());
+}
+$suggestKey = (!$edit && !isset($formIn)) ? (string)($_GET['suggest'] ?? '') : '';
+foreach ($suggestions as $sg) {
+    if ($suggestKey !== '' && $sg['key'] === $suggestKey) {
+        $f = ['name' => $sg['name'], 'match_terms' => $sg['key'], 'cadence' => 'monthly',
+              'typical_amount' => $sg['amount'] > 0 ? $sg['amount'] : '',
+              // From the first month it was seen, so the past year is checked too.
+              'start_month' => $sg['months'][0]];
+    }
+}
 $fv = fn(string $k, $d = '') => htmlspecialchars((string)($f[$k] ?? $d));
 $fCadence = ($f['cadence'] ?? 'monthly') === 'yearly' ? 'yearly' : 'monthly';
 $fStart   = (string)($f['start_month'] ?? lpRecMonth());
@@ -146,6 +167,39 @@ $error  = $_GET['error']  ?? '';
 
   <?php if ($notice): ?><div class="msg ok">✓ <?= htmlspecialchars($notice) ?></div><?php endif; ?>
   <?php if ($error):  ?><div class="msg err">⚠ <?= htmlspecialchars($error) ?></div><?php endif; ?>
+
+  <?php if ($suggestions): ?>
+  <div class="pcard">
+    <h2>Suggested</h2>
+    <div class="rtable-wrap">
+    <table class="rtable">
+      <tbody>
+        <?php foreach ($suggestions as $sg): ?>
+        <tr>
+          <td>
+            <div class="name"><?= htmlspecialchars($sg['name']) ?></div>
+            <div class="terms" style="font-size:.76rem;"><?= htmlspecialchars(mb_strimwidth($sg['example'], 0, 70, '…')) ?></div>
+          </td>
+          <td><?= count($sg['months']) ?> months, since <?= htmlspecialchars(lpRecMonthLabel($sg['months'][0], true)) ?></td>
+          <td class="r"><?= $sg['amount'] > 0 ? '$' . number_format($sg['amount'], 2) : '' ?></td>
+          <td>
+            <div class="row-actions">
+              <a class="link-btn" href="?suggest=<?= urlencode($sg['key']) ?>#form">Add</a>
+              <form method="POST" class="inline">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="dismiss">
+                <input type="hidden" name="key" value="<?= htmlspecialchars($sg['key']) ?>">
+                <button type="submit" class="link-btn danger">Dismiss</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        <?php endforeach; ?>
+      </tbody>
+    </table>
+    </div>
+  </div>
+  <?php endif; ?>
 
   <div class="pcard">
     <?php if (!$recs): ?>
