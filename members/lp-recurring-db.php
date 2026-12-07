@@ -364,11 +364,10 @@ function lpRecMonthlyCheck(): void {
     if (!_lpRecStateSwap($kTry, $tried, (string)time())) return;
     if (!_lpRecStateSwap($kSent, $sent, $month)) return;
 
-    $missing = lpRecMissing($month);
-    if (!$missing) return;   // nothing to say, and the month is done
-
     $ok = false;
     try {
+        $missing = lpRecMissing($month);
+        if (!$missing) return;   // nothing to say, and the month is done
         $ok = lpRecSendEmail($missing, $month);
     } catch (Throwable $e) {
         error_log('lpRecMonthlyCheck: ' . $e->getMessage());
