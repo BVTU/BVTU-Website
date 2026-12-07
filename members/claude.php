@@ -298,11 +298,19 @@ function claudeWeeklyCheck(bool $force = false): array {
                           . ($days >= 0 ? " ({$days} days)." : '.');
                 }
             }
-            $prev = claudeStateGet($job);
             claudeStateSet($job, ['note' => $note]);
-            if ($note !== null && ($prev['note'] ?? null) !== $note) {
-                claudeAlert($job, 'warning', $note . "\n\nSet a newer model for \"{$job}\" in members/claude.php (CLAUDE_MODELS) and try it on the test site.");
-            }
+        }
+    }
+
+    /* Each warning is emailed once it has actually gone out — checked on every
+     * call, not only weekly, so a failed send is retried the next day. A
+     * delivered warning costs one row read here. */
+    foreach (CLAUDE_MODELS as $job => $cfg) {
+        $s = claudeStateGet($job);
+        if (!empty($s['note']) && $s['configured'] === $cfg['model']) {
+            claudeAlert($job, 'warning',
+                $s['note'] . "\n\nSet a newer model for \"{$job}\" in members/claude.php (CLAUDE_MODELS) and try it on the test site.",
+                $s['note']);
         }
     }
 
@@ -326,22 +334,36 @@ function claudeAlertTo(): string {
     return 'lp54@bctf.ca';
 }
 
-/** Email the webmaster, at most once a day per job and kind. */
-function claudeAlert(string $job, string $kind, string $body): void {
+/**
+ * Email the webmaster, at most one attempt a day per job and kind.
+ *
+ * $once: a warning that should arrive exactly once. It is recorded only when
+ * the mail actually went, so a day the mail server was down is retried the
+ * next day instead of being taken as delivered. Returns whether it was sent.
+ */
+function claudeAlert(string $job, string $kind, string $body, ?string $once = null): bool {
     $key = '__alert_' . $job . '_' . $kind;
     $s = claudeStateGet($key);
-    if ($s && !empty($s['alerted_at']) && strtotime($s['alerted_at']) > time() - 86400) return;
+    if ($once !== null && $s && ($s['note'] ?? null) === $once) return true;
+    if ($s && !empty($s['alerted_at']) && strtotime($s['alerted_at']) > time() - 86400) return false;
     claudeStateSet($key, ['alerted_at' => date('Y-m-d H:i:s')]);
     error_log("claudeAlert[$job/$kind]: " . str_replace("\n", ' ', $body));
+    $sent = false;
     try {
         require_once __DIR__ . '/smtp.php';
         $subject = $kind === 'warning' ? 'BVTU site: a Claude model needs replacing'
                  : ($kind === 'switched' ? 'BVTU site: switched to a stand-in Claude model'
                                          : 'BVTU site: Claude is not working for ' . $job);
-        siteMail(claudeAlertTo(), $subject, $body);
+        $sent = siteMail(claudeAlertTo(), $subject, $body);
     } catch (Throwable $e) {
         error_log('claudeAlert: mail failed: ' . $e->getMessage());
     }
+    if (!$sent) {
+        error_log("claudeAlert[$job/$kind]: not sent; will try again tomorrow");
+    } elseif ($once !== null) {
+        claudeStateSet($key, ['note' => $once]);
+    }
+    return $sent;
 }
 
 /* ── Remembered state: one small table, best effort ──────────────────────── */
