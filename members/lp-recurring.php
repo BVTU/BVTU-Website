@@ -42,6 +42,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 lpRecUnskip($id, (string)($_POST['period'] ?? ''));
                 $notice = 'Checking ' . lpRecMonthLabel((string)($_POST['period'] ?? '')) . ' again.';
                 break;
+            case 'add_suggestion':
+                $newId  = lpRecAddSuggestion((string)($_POST['key'] ?? ''));
+                $notice = 'Added ' . (lpRecGet($newId)['name'] ?? '') . '.';
+                break;
             case 'dismiss':
                 lpRecDismiss((string)($_POST['key'] ?? ''), $member['email']);
                 $notice = 'Dismissed.';
@@ -76,21 +80,12 @@ $edit   = $editId > 0 ? lpRecGet($editId) : null;
 if ($editId > 0 && !$edit) $editId = 0;
 $f = isset($formIn) ? $formIn : ($edit ?: []);
 
-// Charges that look recurring and are not on the list. Add fills the form in.
+// Charges that look recurring and are not on the list. Add saves one as it stands.
 $suggestions = [];
 try {
     $suggestions = lpRecSuggestions($recs);
 } catch (Throwable $e) {
     error_log('lp-recurring suggestions: ' . $e->getMessage());
-}
-$suggestKey = (!$edit && !isset($formIn)) ? (string)($_GET['suggest'] ?? '') : '';
-foreach ($suggestions as $sg) {
-    if ($suggestKey !== '' && $sg['key'] === $suggestKey) {
-        $f = ['name' => $sg['name'], 'match_terms' => $sg['key'], 'cadence' => 'monthly',
-              'typical_amount' => $sg['amount'] > 0 ? $sg['amount'] : '',
-              // From the first month it was seen, so the past year is checked too.
-              'start_month' => $sg['months'][0]];
-    }
 }
 $fv = fn(string $k, $d = '') => htmlspecialchars((string)($f[$k] ?? $d));
 $fCadence = ($f['cadence'] ?? 'monthly') === 'yearly' ? 'yearly' : 'monthly';
@@ -184,7 +179,12 @@ $error  = $_GET['error']  ?? '';
           <td class="r"><?= $sg['amount'] > 0 ? '$' . number_format($sg['amount'], 2) : '' ?></td>
           <td>
             <div class="row-actions">
-              <a class="link-btn" href="?suggest=<?= urlencode($sg['key']) ?>#form">Add</a>
+              <form method="POST" class="inline">
+                <?= csrfField() ?>
+                <input type="hidden" name="action" value="add_suggestion">
+                <input type="hidden" name="key" value="<?= htmlspecialchars($sg['key']) ?>">
+                <button type="submit" class="link-btn">Add</button>
+              </form>
               <form method="POST" class="inline">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="dismiss">

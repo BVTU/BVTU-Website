@@ -267,6 +267,24 @@ function lpRecSuggestions(?array $recs = null): array {
     return $out;
 }
 
+/**
+ * Add a suggestion as it stands: its name, its word, its median amount, and
+ * checked from the first month it was seen. Returns the new id.
+ */
+function lpRecAddSuggestion(string $key): int {
+    foreach (lpRecSuggestions() as $sg) {
+        if ($sg['key'] !== $key) continue;
+        return lpRecSave(null, [
+            'name'           => $sg['name'],
+            'match_terms'    => $sg['key'],
+            'cadence'        => 'monthly',
+            'typical_amount' => $sg['amount'] > 0 ? (string)$sg['amount'] : '',
+            'start_month'    => $sg['months'][0],
+        ]);
+    }
+    throw new RuntimeException('That suggestion is no longer there.');
+}
+
 /** Dismissed suggestion words: [key => true]. */
 function lpRecDismissed(): array {
     $out = [];
