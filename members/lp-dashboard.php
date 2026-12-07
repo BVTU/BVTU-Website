@@ -89,6 +89,76 @@ foreach ($grantSum as &$g) {
 unset($g);
 
 
+// One table for all three kinds of payment. LP vouchers are the President's
+// expenses unless they name a payee, which makes them vendor payments; member
+// reimbursements are claims from members, shown to whoever may open them.
+// Drafts of member claims are the member's own and stay off this list.
+$canSeeClaims = expCanReview($member['email']) || expIsAdmin($member['email']);
+
+function _vtStatus(string $status, string $label = ''): array {
+    $map = [
+        'draft'              => ['#f1f5f9', '#64748b', 'Draft',              0],
+        'pending'            => ['#fffbeb', '#d97706', 'Awaiting President', 1],
+        'submitted'          => ['#fffbeb', '#d97706', 'Awaiting Treasurer', 1],
+        'signer1_approved'   => ['#eff6ff', '#1e40af', 'Awaiting Treasurer', 2],
+        'treasurer_approved' => ['#eff6ff', '#1e40af', 'Awaiting VP',        2],
+        'signer2_approved'   => ['#ecfdf5', '#047857', 'Ready to pay',       3],
+        'vp_approved'        => ['#ecfdf5', '#047857', 'Ready to pay',       3],
+        'paid'               => ['#f0fdf4', '#166534', 'Paid',               4],
+        'rejected'           => ['#fef2f2', '#991b1b', 'Rejected',           5],
+    ];
+    $c = $map[$status] ?? ['#f8f9fa', '#555', ucfirst($status), 9];
+    if ($label !== '') $c[2] = $label;
+    return ['bg' => $c[0], 'fg' => $c[1], 'label' => $c[2], 'order' => $c[3]];
+}
+
+$vtRows = [];
+foreach ($vouchers as $v) {
+    $vendor = lpIsVendorPayment($v);
+    $st     = (string)$v['status'];
+    $label  = $st === 'submitted' ? 'Awaiting ' . lpFirstSignerRole($v)
+            : ($st === 'treasurer_approved' ? 'Awaiting ' . lpSecondSignerRole($v) : '');
+    $vtRows[] = [
+        'kind'   => $vendor ? 'vendor' : 'president',
+        'date'   => (string)($v['submitted_at'] ?: $v['created_at']),
+        'ref'    => $v['voucher_number'] ? '#' . $v['voucher_number'] : '',
+        'title'  => (string)$v['name'],
+        'who'    => $vendor ? lpPayTo($v)['name'] : (string)$v['submitted_by'],
+        'amount' => (float)$v['total_amount'],
+        'status' => _vtStatus($st, $label),
+        'href'   => 'lp-voucher-view.php?id=' . (int)$v['id'],
+        'delete' => $st === 'draft' && $v['submitted_by_email'] === $member['email'] ? (int)$v['id'] : 0,
+    ];
+}
+if ($canSeeClaims) {
+    expBatchEnsureTables();
+    foreach (expBatchGetAll('', $year) as $b) {
+        if ($b['status'] === 'draft') continue;
+        $when = (string)($b['submitted_at'] ?: $b['created_at']);
+        // Without a year column expBatchGetAll() returns every year.
+        $by = isset($b['year']) && $b['year'] !== null ? (int)$b['year'] : expSchoolYear($when);
+        if ($by !== $year) continue;
+        $vtRows[] = [
+            'kind'   => 'member',
+            'date'   => $when,
+            'ref'    => (string)($b['ref_code'] ?? ''),
+            'title'  => (string)($b['title'] ?: 'Expense claim'),
+            'who'    => (string)$b['user_name'],
+            'amount' => expBatchTotal((int)$b['id']),
+            'status' => _vtStatus((string)$b['status']),
+            'href'   => 'exp-claim-view.php?id=' . (int)$b['id'],
+            'delete' => 0,
+        ];
+    }
+}
+usort($vtRows, fn($a, $b) => strcmp($b['date'], $a['date']));
+$vtKinds = ['president' => "President's expenses", 'member' => 'Member reimbursements',
+            'vendor' => 'Vendor payments'];
+if (!$canSeeClaims) unset($vtKinds['member']);
+$vtCount = array_fill_keys(array_keys($vtKinds), 0);
+foreach ($vtRows as $r) if (isset($vtCount[$r['kind']])) $vtCount[$r['kind']]++;
+$vtShort = ['president' => 'President', 'member' => 'Member', 'vendor' => 'Vendor'];
+
 $grantExpensesJson = json_encode($grantExpenses);
 $grantSumJson      = json_encode(array_values($grantSum));
 ?>
@@ -209,17 +279,39 @@ $grantSumJson      = json_encode(array_values($grantSum));
     .gtable .voucher-link:hover { text-decoration: underline; }
     .gmodal-empty { padding: 2.5rem; text-align: center; color: var(--gray-400); font-size: .88rem; }
 
-    /* Voucher list */
-    .voucher-list { display: flex; flex-direction: column; gap: .75rem; margin-bottom: 2rem; }
-    .voucher-card { background: #fff; border: 1px solid var(--gray-200); border-radius: 10px; padding: 1rem 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; text-decoration: none; color: var(--text); transition: border-color .15s; }
-    .voucher-card:hover { border-color: var(--primary); }
-    .voucher-info .title { font-weight: 700; color: var(--gray-800); font-size: .93rem; }
-    .voucher-info .meta  { font-size: .77rem; color: var(--gray-500); margin-top: .15rem; }
-    .voucher-right { display: flex; align-items: center; gap: 1rem; flex-shrink: 0; }
-    .voucher-total { font-size: 1.1rem; font-weight: 800; color: var(--primary); }
-    .status-badge { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; padding: .2rem .55rem; border-radius: 100px; }
-    .status-draft { background: #f1f5f9; color: #64748b; }
-    .status-submitted { background: #f0fdf4; color: #166534; }
+    /* Voucher table */
+    .vt-filters { display:flex; gap:.4rem; flex-wrap:wrap; }
+    .vt-chip { background:#fff; border:1.5px solid var(--gray-200); border-radius:100px; padding:.3rem .8rem;
+      font:inherit; font-size:.8rem; font-weight:700; color:var(--gray-600); cursor:pointer; }
+    .vt-chip:hover { border-color:var(--primary); color:var(--primary); }
+    .vt-chip[aria-pressed="true"] { background:var(--primary); border-color:var(--primary); color:#fff; }
+    .vt-chip .n { font-weight:600; opacity:.7; margin-left:.2rem; }
+    .vt-wrap { overflow-x:auto; margin-bottom:2rem; background:#fff; border:1px solid var(--gray-200); border-radius:10px; }
+    .vtable { width:100%; border-collapse:collapse; font-size:.84rem; }
+    .vtable thead th { background:#1a2e1a; color:#fff; padding:0; text-align:left; font-size:.7rem; font-weight:700;
+      text-transform:uppercase; letter-spacing:.05em; white-space:nowrap; }
+    .vtable thead th.r { text-align:right; }
+    .vtable thead th button { all:unset; display:block; box-sizing:border-box; width:100%; padding:.55rem .85rem; cursor:pointer; }
+    .vtable thead th button:focus-visible { outline:2px solid #fff; outline-offset:-3px; }
+    .vtable thead th button::after { content:''; display:inline-block; width:1em; opacity:.45; }
+    .vtable thead th[aria-sort="ascending"] button::after  { content:' \25B2'; opacity:1; }
+    .vtable thead th[aria-sort="descending"] button::after { content:' \25BC'; opacity:1; }
+    .vtable tbody tr { border-bottom:1px solid var(--gray-100); cursor:pointer; }
+    .vtable tbody tr:last-child { border-bottom:none; }
+    .vtable tbody tr:hover { background:#f8fafc; }
+    .vtable td { padding:.55rem .85rem; vertical-align:middle; }
+    .vtable td.r { text-align:right; }
+    .vtable td.nowrap { white-space:nowrap; }
+    .vtable .vt-title { font-weight:700; color:var(--gray-800); text-decoration:none; }
+    .vtable .vt-title:hover { color:var(--primary); text-decoration:underline; }
+    .vtable .vt-ref { color:var(--gray-500); font-weight:600; margin-right:.3rem; }
+    .vtable .vt-amt { font-weight:800; color:var(--primary); }
+    .vt-kind { font-size:.72rem; font-weight:700; color:var(--gray-600); white-space:nowrap; }
+    .vt-badge { font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; padding:.2rem .55rem;
+      border-radius:100px; white-space:nowrap; }
+    .vt-del { background:none; border:none; color:#dc2626; font:inherit; font-size:.78rem; cursor:pointer; padding:0; }
+    .vt-del:hover { text-decoration:underline; }
+    .vt-none td { text-align:center; color:var(--gray-400); padding:1.5rem; cursor:default; }
 
     /* Budget table */
     .budget-table { width: 100%; border-collapse: collapse; font-size: .82rem; background: #fff; border-radius: 10px; overflow: hidden; border: 1px solid var(--gray-200); }
@@ -490,9 +582,17 @@ $grantSumJson      = json_encode(array_values($grantSum));
   <!-- Vouchers -->
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.85rem;flex-wrap:wrap;gap:.5rem;">
     <p class="section-title" style="margin:0;">Expense Vouchers</p>
+    <?php if ($vtRows): ?>
+    <div class="vt-filters" id="vtFilters" role="group" aria-label="Show">
+      <button type="button" class="vt-chip" data-kind="" aria-pressed="true">All<span class="n"><?= count($vtRows) ?></span></button>
+      <?php foreach ($vtKinds as $k => $lbl): ?>
+      <button type="button" class="vt-chip" data-kind="<?= $k ?>" aria-pressed="false"><?= htmlspecialchars($lbl) ?><span class="n"><?= $vtCount[$k] ?></span></button>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
   </div>
 
-  <?php if (!$vouchers): ?>
+  <?php if (!$vtRows): ?>
   <div class="empty-state">
     No vouchers yet.
     <?php if ($canCreate): ?>
@@ -500,40 +600,48 @@ $grantSumJson      = json_encode(array_values($grantSum));
     <?php endif; ?>
   </div>
   <?php else: ?>
-  <div class="voucher-list">
-    <?php foreach ($vouchers as $v): ?>
-    <div class="voucher-card" style="cursor:default;">
-      <a href="lp-voucher-view.php?id=<?= $v['id'] ?>" class="voucher-card-link" style="display:flex;flex:1;align-items:center;gap:1rem;flex-wrap:wrap;text-decoration:none;color:inherit;min-width:0;">
-        <div class="voucher-info">
-          <div class="title">
-            <?php if ($v['voucher_number']): ?>#<?= htmlspecialchars($v['voucher_number']) ?> — <?php endif; ?>
-            <?= htmlspecialchars($v['name']) ?>
-          </div>
-          <div class="meta">
-            <?= htmlspecialchars($v['submitted_by']) ?>
-            <?php // Marked here too, or a vendor payment reads in this list as a
-                  // reimbursement to the officer who submitted it. ?>
-            <?php if (lpIsVendorPayment($v)): ?>
-            · <strong>pays <?= htmlspecialchars(lpPayTo($v)['name']) ?></strong>
-            <?php endif; ?>
-            · <?= $v['expense_count'] ?> expense<?= $v['expense_count'] != 1 ? 's' : '' ?>
-            · <?= date('M j, Y', strtotime($v['created_at'])) ?>
-          </div>
-        </div>
-        <div class="voucher-right">
-          <span class="voucher-total">$<?= number_format($v['total_amount'], 2) ?></span>
-          <span class="status-badge status-<?= $v['status'] ?>"><?= ucfirst($v['status']) ?></span>
-        </div>
-      </a>
-      <?php if ($v['status'] === 'draft' && $v['submitted_by_email'] === $member['email']): ?>
-      <form method="POST" action="lp-voucher-view.php?id=<?= $v['id'] ?>" style="display:inline;flex-shrink:0;" onsubmit="return confirm('Permanently delete this draft voucher and all its expenses? This cannot be undone.')">
-        <?= csrfField() ?>
-        <input type="hidden" name="action" value="delete">
-        <button type="submit" class="btn btn-outline" style="padding:.35rem .7rem;font-size:.78rem;color:#dc2626;border-color:#dc2626;">🗑 Delete</button>
-      </form>
-      <?php endif; ?>
-    </div>
-    <?php endforeach; ?>
+  <div class="vt-wrap">
+  <table class="vtable" id="vtable">
+    <thead>
+      <tr>
+        <th data-key="date" aria-sort="descending"><button type="button">Date</button></th>
+        <th data-key="kind"><button type="button">Type</button></th>
+        <th data-key="title"><button type="button">Voucher</button></th>
+        <th data-key="who"><button type="button">Payee / claimant</button></th>
+        <th data-key="amount" class="r"><button type="button">Amount</button></th>
+        <th data-key="status"><button type="button">Status</button></th>
+        <th aria-label="Actions"></th>
+      </tr>
+    </thead>
+    <tbody>
+      <?php foreach ($vtRows as $r): $ts = strtotime($r['date']) ?: 0; ?>
+      <tr data-kind="<?= $r['kind'] ?>" data-href="<?= htmlspecialchars($r['href']) ?>"
+          data-date="<?= $ts ?>" data-title="<?= htmlspecialchars(mb_strtolower($r['title'])) ?>"
+          data-who="<?= htmlspecialchars(mb_strtolower($r['who'])) ?>" data-amount="<?= $r['amount'] ?>"
+          data-status="<?= $r['status']['order'] ?>">
+        <td class="nowrap"><?= $ts ? date('M j, Y', $ts) : '' ?></td>
+        <td><span class="vt-kind"><?= $vtShort[$r['kind']] ?></span></td>
+        <td>
+          <?php if ($r['ref'] !== ''): ?><span class="vt-ref"><?= htmlspecialchars($r['ref']) ?></span><?php endif; ?>
+          <a class="vt-title" href="<?= htmlspecialchars($r['href']) ?>"><?= htmlspecialchars($r['title']) ?></a>
+        </td>
+        <td><?= htmlspecialchars($r['who']) ?></td>
+        <td class="r"><span class="vt-amt">$<?= number_format($r['amount'], 2) ?></span></td>
+        <td><span class="vt-badge" style="background:<?= $r['status']['bg'] ?>;color:<?= $r['status']['fg'] ?>;"><?= htmlspecialchars($r['status']['label']) ?></span></td>
+        <td class="r">
+          <?php if ($r['delete']): ?>
+          <form method="POST" action="lp-voucher-view.php?id=<?= $r['delete'] ?>" style="display:inline;" onsubmit="return confirm('Permanently delete this draft voucher and all its expenses? This cannot be undone.')">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="delete">
+            <button type="submit" class="vt-del">Delete</button>
+          </form>
+          <?php endif; ?>
+        </td>
+      </tr>
+      <?php endforeach; ?>
+      <tr class="vt-none" hidden><td colspan="7">None of this type.</td></tr>
+    </tbody>
+  </table>
   </div>
   <?php endif; ?>
 
@@ -796,6 +904,64 @@ function undoGrantSubmission() {
 (function () {
     const g = new URLSearchParams(location.search).get('grant');
     if (g && GRANT_EXPENSES[g]) openGrantModal(parseInt(g, 10));
+})();
+
+// Voucher table: sort by any column, show one type at a time; both kept per browser.
+(function () {
+    const table = document.getElementById('vtable');
+    if (!table) return;
+    const body  = table.tBodies[0];
+    const none  = body.querySelector('.vt-none');
+    const rows  = Array.from(body.querySelectorAll('tr[data-href]'));
+    const chips = Array.from(document.querySelectorAll('#vtFilters .vt-chip'));
+    const KEY   = 'bvtu.voucherTable';
+    const kindOrder = { president: 0, member: 1, vendor: 2 };
+    const numeric = { date: 1, amount: 1, status: 1 };
+    let state = { key: 'date', dir: 'desc', kind: '' };
+    try { Object.assign(state, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+    if (!table.querySelector('th[data-key="' + state.key + '"]')) state.key = 'date';
+    if (state.dir !== 'asc') state.dir = 'desc';
+    if (!chips.some(c => c.dataset.kind === state.kind)) state.kind = '';
+
+    function val(tr, key) {
+        if (key === 'kind') return kindOrder[tr.dataset.kind];
+        return numeric[key] ? parseFloat(tr.dataset[key]) || 0 : tr.dataset[key];
+    }
+    function render() {
+        const sign = state.dir === 'asc' ? 1 : -1;
+        rows.sort((a, b) => {
+            const x = val(a, state.key), y = val(b, state.key);
+            const c = typeof x === 'string' ? x.localeCompare(y) : x - y;
+            // Ties fall back to newest first, so a sorted group still reads in date order.
+            return c ? c * sign : parseFloat(b.dataset.date) - parseFloat(a.dataset.date);
+        });
+        let shown = 0;
+        rows.forEach(tr => {
+            tr.hidden = state.kind !== '' && tr.dataset.kind !== state.kind;
+            if (!tr.hidden) shown++;
+            body.insertBefore(tr, none);
+        });
+        none.hidden = shown > 0;
+        table.querySelectorAll('th[data-key]').forEach(th => {
+            if (th.dataset.key === state.key) th.setAttribute('aria-sort', state.dir === 'asc' ? 'ascending' : 'descending');
+            else th.removeAttribute('aria-sort');
+        });
+        chips.forEach(c => c.setAttribute('aria-pressed', c.dataset.kind === state.kind ? 'true' : 'false'));
+        try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    }
+    table.querySelectorAll('th[data-key] button').forEach(btn => btn.addEventListener('click', () => {
+        const key = btn.parentElement.dataset.key;
+        if (state.key === key) state.dir = state.dir === 'asc' ? 'desc' : 'asc';
+        else { state.key = key; state.dir = numeric[key] && key !== 'status' ? 'desc' : 'asc'; }
+        render();
+    }));
+    chips.forEach(c => c.addEventListener('click', () => { state.kind = c.dataset.kind; render(); }));
+    body.addEventListener('click', e => {
+        if (e.target.closest('a, button, form, input')) return;
+        const tr = e.target.closest('tr[data-href]');
+        if (tr && !(window.getSelection && String(window.getSelection()))) location.href = tr.dataset.href;
+    });
+    render();
 })();
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { document.getElementById('gmodal-backdrop').classList.remove('open'); document.body.style.overflow = ''; } });
