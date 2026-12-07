@@ -20,6 +20,13 @@ $canCreate  = lpCanCreate($member['email']);
 // year can be read back exactly as it stood — the rows were always there, there
 // was simply no way to ask for them.
 $years     = lpYearsWithData();
+// Member claims share the voucher table, so a year with only claims is a year too.
+$canSeeClaims = expCanReview($member['email']) || expIsAdmin($member['email']);
+if ($canSeeClaims) {
+    expBatchEnsureTables();
+    $years = array_values(array_unique(array_merge($years, expYearsWithClaims())));
+    rsort($years);
+}
 $wanted    = isset($_GET['year']) && is_scalar($_GET['year']) ? (int)$_GET['year'] : 0;
 $year      = in_array($wanted, $years, true) ? $wanted : lpCurrentYear();
 $isCurrent = ($year === lpCurrentYear());
@@ -93,7 +100,6 @@ unset($g);
 // expenses unless they name a payee, which makes them vendor payments; member
 // reimbursements are claims from members, shown to whoever may open them.
 // Drafts of member claims are the member's own and stay off this list.
-$canSeeClaims = expCanReview($member['email']) || expIsAdmin($member['email']);
 
 function _vtStatus(string $status, string $label = ''): array {
     $map = [
@@ -131,7 +137,6 @@ foreach ($vouchers as $v) {
     ];
 }
 if ($canSeeClaims) {
-    expBatchEnsureTables();
     foreach (expBatchGetAll('', $year) as $b) {
         if ($b['status'] === 'draft') continue;
         $when = (string)($b['submitted_at'] ?: $b['created_at']);
@@ -145,7 +150,8 @@ if ($canSeeClaims) {
             'title'  => (string)($b['title'] ?: 'Expense claim'),
             'who'    => (string)$b['user_name'],
             'amount' => expBatchTotal((int)$b['id']),
-            'status' => _vtStatus((string)$b['status']),
+            'status' => _vtStatus((string)$b['status'], $b['status'] === 'signer1_approved'
+                            ? 'Awaiting ' . expBatchSecondSignerRole($b) : ''),
             'href'   => 'exp-claim-view.php?id=' . (int)$b['id'],
             'delete' => 0,
         ];
