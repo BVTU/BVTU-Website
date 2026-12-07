@@ -5,8 +5,12 @@ require_once 'exec-db.php';
 require_once 'prod-db.php';
 require_once 'lp-db.php';   // lpCanReview/lpCanSign*/lpCountByStatus for the approvals entry
 require_once 'collab-grant-db.php';  // cgAppsForEmail() for "my grant applications"
+require_once 'lp-recurring-db.php';
 requireLogin();
 $member  = getMember();
+// The end-of-month subscriptions email to the President. Any member's visit
+// can send it, after the page has gone, so it does not wait on the President's.
+lpRecScheduleCheck();
 $welcome = isset($_GET['welcome']);
 expEnsureTables();
 execEnsureTables();

@@ -2,6 +2,7 @@
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/prod-db.php';
 require_once __DIR__ . '/lp-db.php';
+require_once __DIR__ . '/lp-recurring-db.php';
 requireLogin();
 
 $member = getMember();
@@ -36,6 +37,19 @@ $vouchers   = lpGetVouchers('', '', $year);
 // Always measured against the year we are actually IN, and only shown there:
 // while reading a past year, this year's live vouchers are not strays.
 $strays     = $isCurrent ? lpUnfinishedOtherYears(lpCurrentYear()) : [];
+// The President's subscriptions not yet on a voucher. The current month joins
+// the list late in the month, when its charge should be in hand.
+$canRec     = lpRecCanManage($member['email']);
+$recMissing = [];
+if ($canRec && $isCurrent) {
+    try {
+        lpRecEnsureTables();
+        $recMissing = lpRecMissing(lpRecThrough(LPREC_BANNER_FROM_DAY));
+        lpRecScheduleCheck();
+    } catch (Throwable $e) {
+        error_log('lp-dashboard recurring: ' . $e->getMessage());
+    }
+}
 $grantSum   = lpGrantSummary($year);
 $directExp  = lpGetDirectExpenses($year);
 $budgetSum  = lpBudgetSummary($year);
@@ -337,6 +351,13 @@ $grantSumJson      = json_encode(array_values($grantSum));
     .odr-sync-btn { display: inline-flex; align-items: center; background: #fff; color: var(--primary); border: 1.5px solid var(--primary); border-radius: 9px; padding: .55rem 1.05rem; font-size: .9rem; font-weight: 700; text-decoration: none; }
     .odr-sync-btn:hover { background: #f0f7ff; color: var(--primary); }
 
+    .rec-banner .rec-line { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem; margin-top:.35rem; }
+    .rec-banner .rec-line > a { font-weight:700; margin-right:.25rem; }
+    .rec-month { display:inline-flex; align-items:center; gap:.3rem; background:#fff; border-radius:100px;
+      padding:.05rem .2rem .05rem .55rem; font-size:.76rem; font-weight:700; }
+    .rec-skip { display:inline; margin:0; }
+    .rec-skip button { background:none; border:1px solid currentColor; border-radius:100px; font:inherit;
+      font-size:.68rem; font-weight:700; padding:0 .45rem; cursor:pointer; color:inherit; line-height:1.5; }
     .empty-state { text-align: center; padding: 2.5rem; color: var(--gray-400); background: #fff; border: 1px solid var(--gray-200); border-radius: 10px; }
   </style>
 </head>
@@ -370,6 +391,9 @@ $grantSumJson      = json_encode(array_values($grantSum));
     <div style="display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;">
       <?php if ($canCreate): ?>
       <a href="lp-voucher-new.php" class="new-voucher-btn">+ New Voucher</a>
+      <?php endif; ?>
+      <?php if ($canRec): ?>
+      <a href="lp-recurring.php" class="odr-sync-btn">Subscriptions</a>
       <?php endif; ?>
       <a href="onedrive-receipts.php" class="odr-sync-btn">Sync receipts to OneDrive</a>
       <a class="back-link" href="dashboard.php">← Dashboard</a>
@@ -422,6 +446,29 @@ $grantSumJson      = json_encode(array_values($grantSum));
     <?php foreach ($strays as $st): ?>
       <a href="?year=<?= (int)$st['year'] ?>"><?= htmlspecialchars(lpYearLabel((int)$st['year'])) ?></a>
       has <?= (int)$st['n'] ?> voucher<?= (int)$st['n'] === 1 ? '' : 's' ?> not yet paid or rejected.
+    <?php endforeach; ?>
+  </div>
+  <?php endif; ?>
+
+  <?php if ($recMissing): ?>
+  <div class="bctf-banner rec-banner">
+    <strong>Not on a voucher yet</strong>
+    <?php foreach ($recMissing as $m): $r = $m['rec']; ?>
+    <div class="rec-line">
+      <a href="lp-recurring.php"><?= htmlspecialchars($r['name']) ?></a>
+      <?php foreach ($m['months'] as $ym): ?>
+      <span class="rec-month"><?= htmlspecialchars(lpRecMonthLabel($ym, true)) ?>
+        <form method="POST" action="lp-recurring.php" class="rec-skip">
+          <?= csrfField() ?>
+          <input type="hidden" name="action" value="skip">
+          <input type="hidden" name="back" value="dash">
+          <input type="hidden" name="id" value="<?= (int)$r['id'] ?>">
+          <input type="hidden" name="period" value="<?= htmlspecialchars($ym) ?>">
+          <button type="submit" title="No charge this month">Skip</button>
+        </form>
+      </span>
+      <?php endforeach; ?>
+    </div>
     <?php endforeach; ?>
   </div>
   <?php endif; ?>
