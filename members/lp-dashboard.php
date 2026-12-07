@@ -393,7 +393,7 @@ $grantSumJson      = json_encode(array_values($grantSum));
       <a href="lp-voucher-new.php" class="new-voucher-btn">+ New Voucher</a>
       <?php endif; ?>
       <?php if ($canRec): ?>
-      <a href="lp-recurring.php" class="odr-sync-btn">Subscriptions</a>
+      <a href="lp-recurring.php" class="odr-sync-btn">Recurring expenses</a>
       <?php endif; ?>
       <a href="onedrive-receipts.php" class="odr-sync-btn">Sync receipts to OneDrive</a>
       <a class="back-link" href="dashboard.php">← Dashboard</a>

@@ -88,7 +88,7 @@ function lpRecThrough(int $fromDay, ?int $now = null): string {
     return (int)date('j', $now) >= $fromDay ? lpRecMonth($now) : lpRecAddMonths(lpRecMonth($now), -1);
 }
 
-/** The months a subscription is expected to bill in, from $from to $through. */
+/** The months a recurring expense is expected to bill in, from $from to $through. */
 function lpRecMonthsDue(array $r, string $from, string $through): array {
     $start = max($from, (string)$r['start_month']);
     $end   = $r['end_month'] ? min($through, (string)$r['end_month']) : $through;
@@ -103,7 +103,7 @@ function lpRecMonthsDue(array $r, string $from, string $through): array {
 
 // ── Matching ────────────────────────────────────────────────────────────────
 
-/** The words a subscription is matched on, lowercased; its name when none. */
+/** The words a recurring expense is matched on, lowercased; its name when none. */
 function lpRecTerms(array $r): array {
     $terms = [];
     foreach (explode(',', (string)($r['match_terms'] ?? '')) as $t) {
@@ -216,7 +216,7 @@ function lpRecSave(?int $id, array $in): int {
         return (int)$db->lastInsertId();
     }
     $cur = lpRecGet($id);
-    if (!$cur) throw new RuntimeException('That subscription no longer exists.');
+    if (!$cur) throw new RuntimeException('That recurring expense no longer exists.');
     if ($cur['end_month'] && $start > $cur['end_month']) {
         throw new RuntimeException('The first month is after it was cancelled.');
     }
@@ -233,7 +233,7 @@ function lpRecSave(?int $id, array $in): int {
  */
 function lpRecCancel(int $id): void {
     $r = lpRecGet($id);
-    if (!$r) throw new RuntimeException('That subscription no longer exists.');
+    if (!$r) throw new RuntimeException('That recurring expense no longer exists.');
     if ($r['end_month']) return;
     // A subscription added for a later month and cancelled before it began ends
     // where it starts, never before: end before start would read as a gap.
@@ -248,7 +248,7 @@ function lpRecCancel(int $id): void {
  */
 function lpRecRestart(int $id, string $by = ''): void {
     $r = lpRecGet($id);
-    if (!$r) throw new RuntimeException('That subscription no longer exists.');
+    if (!$r) throw new RuntimeException('That recurring expense no longer exists.');
     if (!$r['end_month']) return;
     $now = lpRecMonth();
     // Only the gap months still inside the window can ever be raised.
@@ -263,7 +263,7 @@ function lpRecRestart(int $id, string $by = ''): void {
 
 function lpRecSkip(int $id, string $period, string $by): void {
     if (!lpRecIsMonth($period)) throw new RuntimeException('That month could not be read.');
-    if (!lpRecGet($id))         throw new RuntimeException('That subscription no longer exists.');
+    if (!lpRecGet($id))         throw new RuntimeException('That recurring expense no longer exists.');
     $db = getDB();
     $s  = $db->prepare("SELECT COUNT(*) FROM lp_recurring_skips WHERE recurring_id=? AND period=?");
     $s->execute([$id, $period]);

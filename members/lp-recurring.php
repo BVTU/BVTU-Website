@@ -92,7 +92,7 @@ $error  = $_GET['error']  ?? '';
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>Subscriptions — BVTU</title>
+  <title>Recurring Expenses — BVTU</title>
   <link rel="stylesheet" href="../css/style.css?v=<?= @filemtime(__DIR__ . '/../css/style.css') ?>">
   <link rel="icon" href="../favicon.ico">
   <style>
@@ -140,7 +140,7 @@ $error  = $_GET['error']  ?? '';
 <div class="wrap">
 
   <div class="portal-header">
-    <h1>Subscriptions</h1>
+    <h1>Recurring Expenses</h1>
     <a class="back-link" href="lp-dashboard.php">← Expenses &amp; Grants</a>
   </div>
 
@@ -229,7 +229,7 @@ $error  = $_GET['error']  ?? '';
   </div>
 
   <div class="pcard" id="form">
-    <h2><?= $edit ? 'Edit ' . htmlspecialchars($edit['name']) : 'Add a subscription' ?></h2>
+    <h2><?= $edit ? 'Edit ' . htmlspecialchars($edit['name']) : 'Add a recurring expense' ?></h2>
     <?php if (isset($formError)): ?><div class="msg err" style="margin:.6rem 1.1rem 0;">⚠ <?= htmlspecialchars($formError) ?></div><?php endif; ?>
     <form method="POST" class="rform">
       <?= csrfField() ?>
