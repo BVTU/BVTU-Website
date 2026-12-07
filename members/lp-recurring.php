@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $notice = 'Cancelled. This month is the last one checked.';
                 break;
             case 'restart':
-                lpRecRestart($id);
+                lpRecRestart($id, $member['email']);
                 $notice = 'Checking again.';
                 break;
             case 'skip':

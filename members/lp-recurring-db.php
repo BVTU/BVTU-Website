@@ -242,19 +242,23 @@ function lpRecCancel(int $id): void {
 }
 
 /**
- * Start checking again. After a gap, from this month: the months it was
- * cancelled for were not missed.
+ * Start checking again, from this month. The months it was cancelled for
+ * were not missed, so they are skipped; months before the cancellation keep
+ * whatever they had, an unsubmitted charge included.
  */
-function lpRecRestart(int $id): void {
+function lpRecRestart(int $id, string $by = ''): void {
     $r = lpRecGet($id);
     if (!$r) throw new RuntimeException('That subscription no longer exists.');
     if (!$r['end_month']) return;
     $now = lpRecMonth();
-    if ((string)$r['end_month'] < $now) {
-        getDB()->prepare("UPDATE lp_recurring SET end_month=NULL, start_month=? WHERE id=?")->execute([$now, $id]);
-    } else {
-        getDB()->prepare("UPDATE lp_recurring SET end_month=NULL WHERE id=?")->execute([$id]);
+    // Only the gap months still inside the window can ever be raised.
+    $gapFrom = max(lpRecAddMonths((string)$r['end_month'], 1),
+                   lpRecAddMonths($now, -LPREC_LOOKBACK_MONTHS));
+    $gap = array_merge($r, ['start_month' => $gapFrom, 'end_month' => null]);
+    foreach (lpRecMonthsDue($gap, $gapFrom, lpRecAddMonths($now, -1)) as $ym) {
+        lpRecSkip($id, $ym, $by);
     }
+    getDB()->prepare("UPDATE lp_recurring SET end_month=NULL WHERE id=?")->execute([$id]);
 }
 
 function lpRecSkip(int $id, string $period, string $by): void {
