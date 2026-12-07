@@ -122,10 +122,20 @@ function lpRecTerms(array $r): array {
     return $terms;
 }
 
+/**
+ * Text folded for matching the way scan_vendor is stored (lpDupeNormVendor):
+ * lowercase, anything but a-z and 0-9 a single space. Both sides are folded,
+ * so "AppleCare+" finds "applecare" and "Otter.ai" finds "otter ai".
+ */
+function lpRecFold(string $text): string {
+    return trim((string)preg_replace('/[^a-z0-9]+/', ' ', mb_strtolower($text)));
+}
+
 function lpRecTextMatches(string $text, array $terms): bool {
-    $text = mb_strtolower($text);
+    $text = ' ' . lpRecFold($text) . ' ';
     foreach ($terms as $t) {
-        if ($t !== '' && mb_strpos($text, $t) !== false) return true;
+        $t = lpRecFold($t);
+        if ($t !== '' && strpos($text, $t) !== false) return true;
     }
     return false;
 }
