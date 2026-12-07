@@ -63,12 +63,17 @@
   }
 
   /* Call when an upload on this row has been read, before it is attached.
-   * Clears the row's warning. Returns true when every receipt still on the
-   * line is one that was never read and no amounts have been typed in — this
-   * reading is then the line's first, and gets to fill it in. */
+   * Clears the row's warning. Returns:
+   *   null  — the row had no unread receipt; decide as usual
+   *   true  — every receipt on the line was unread and nothing was typed in:
+   *           this reading is the line's first and fills it
+   *   false — keep the line as it is (amounts were typed in, or a receipt on
+   *           it was read): attach this one beside them
+   * The answer is final for that row. Dropping a same-file unread copy can
+   * leave the line empty, and "empty" must not be read as "fill it in". */
   window.bvtuRowReadOk = function (rowId, sha) {
     var tr = document.getElementById('row-' + rowId);
-    if (!tr) return false;
+    if (!tr) return null;
     var unread = rowUnread(tr);
     var paths = unread.map(function (u) { return u.path; });
     unread.forEach(function (u) {
@@ -94,6 +99,7 @@
     // The amber row came from the failure; a scan's own concern keeps its label.
     if (!tr.querySelector('.flag-label')) tr.classList.remove('row-flag');
     if (typeof renderReceipts === 'function') renderReceipts(rowId);
+    if (!unread.length) return null;
     return allUnread && !typed;
   };
 

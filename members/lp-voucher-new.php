@@ -1272,10 +1272,10 @@ function uploadAndScan(file, rowId, allowDup) {
             }
             /* Read this time, after an earlier try on the row was not: the
              * warning goes, and this reading fills the line. */
-            const readReplaces = !(data && data.error) && bvtuRowReadOk(rowId, data.sha256);
-            const wasFirst = rowReceipts(rowId).length === 0 || readReplaces;
+            const readReplaces = (data && data.error) ? null : bvtuRowReadOk(rowId, data.sha256);
+            const wasFirst = readReplaces === null ? rowReceipts(rowId).length === 0 : readReplaces;
             populateRow(rowId, data, wasFirst);
-            if (readReplaces && data.saved_path) bvtuMakePrimary(rowId, data.saved_path);
+            if (readReplaces === true && data.saved_path) bvtuMakePrimary(rowId, data.saved_path);
             /* Kept with the row so the comparison still works next week, when
              * this page has been closed and reopened twice — and only for the
              * receipt those figures actually came off. */

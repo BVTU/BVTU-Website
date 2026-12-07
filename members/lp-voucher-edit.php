@@ -1439,7 +1439,7 @@ function uploadAndScan(file, rowId, allowDup) {
             }
             /* Read this time, after an earlier try on the row was not: the
              * warning goes, and this reading fills the line. */
-            const readReplaces = !(data && data.error) && bvtuRowReadOk(rowId, data.sha256);
+            const readReplaces = (data && data.error) ? null : bvtuRowReadOk(rowId, data.sha256);
             const row = document.getElementById('row-' + rowId);
             if (!row) return;
             /*
@@ -1452,7 +1452,7 @@ function uploadAndScan(file, rowId, allowDup) {
              * just been given. The phone path has always added without
              * rewriting; this is the same rule for the paperclip.
              */
-            const firstOnLine = rowReceipts(rowId).length === 0 || readReplaces;
+            const firstOnLine = readReplaces === null ? rowReceipts(rowId).length === 0 : readReplaces;
             if (firstOnLine) {
                 if (data.date)        row.querySelector('[name="expense_date[]"]').value = data.date;
                 if (data.description) row.querySelector('[name="description[]"]').value  = data.description;
@@ -1470,7 +1470,7 @@ function uploadAndScan(file, rowId, allowDup) {
                 // on which button you reached for.
                 addRowReceipt(rowId, data.saved_path, data.original_name || data.saved_path);
                 renderReceipts(rowId);
-                if (readReplaces) bvtuMakePrimary(rowId, data.saved_path);
+                if (readReplaces === true) bvtuMakePrimary(rowId, data.saved_path);
             }
             syncRowFromHidden(rowId);
             /* Kept with the row so the comparison still works next week, when
