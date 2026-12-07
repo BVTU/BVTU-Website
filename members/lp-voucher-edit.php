@@ -1401,9 +1401,11 @@ function uploadAndScan(file, rowId, allowDup) {
     var prevReceipt = bvtuSnapshotRowReceipt(rowId);
     var scanTr = document.getElementById('row-' + rowId);
     if (scanTr) delete scanTr.dataset.receiptDeclined;
-    /* A new try on this row: the last one's "not read" mark no longer
-     * describes it, and the batch total counts those marks. */
-    var oldErr = scanTr && scanTr.querySelector('.scan-error-label');
+    /* A new try on an empty row: the last try left nothing attached, so its
+     * mark no longer describes the row, and the batch total counts marks.
+     * A row that already holds a receipt keeps its mark — that receipt may
+     * be the unread one, and this upload is added beside it. */
+    var oldErr = scanTr && rowReceipts(rowId).length === 0 && scanTr.querySelector('.scan-error-label');
     if (oldErr) oldErr.remove();
 
     /* The fingerprint the server compares against, and the row this upload

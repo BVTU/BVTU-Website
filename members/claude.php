@@ -90,7 +90,7 @@ function claudeCall(string $job, array $body, array $opts = []): array {
     if (!defined('CLAUDE_API_KEY') || !CLAUDE_API_KEY) return $fail('The Claude API key is not set up on this server.');
     if (!array_key_exists($job, CLAUDE_MODELS)) return $fail('Unknown Claude job: ' . $job);
 
-    claudeWeeklyCheck();
+    claudeScheduleCheck();
 
     $model = claudeModelFor($job);
     $isStandin = $model !== CLAUDE_MODELS[$job]['model'];
@@ -291,12 +291,34 @@ function claudeNewestLike(string $model): ?string {
 }
 
 /**
- * Once a week: is every model in CLAUDE_MODELS still offered, and is any of
- * them within 60 days of a retirement date? Emails once per problem.
- * Returns the current warnings (job => sentence), for the Approvals page.
+ * Run the check once this request's page has gone to the browser, so nobody
+ * waits on it: it can make several calls to Anthropic, and a slow answer
+ * there must not hold up a receipt or the Approvals page. Once per request.
  */
-function claudeWeeklyCheck(bool $force = false): array {
-    $warnings = [];
+function claudeScheduleCheck(): void {
+    static $scheduled = false;
+    if ($scheduled) return;
+    $scheduled = true;
+    register_shutdown_function(function () {
+        try {
+            if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+            ignore_user_abort(true);
+            if (function_exists('litespeed_finish_request'))   litespeed_finish_request();
+            elseif (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+            @set_time_limit(120);
+            claudeWeeklyCheck();
+        } catch (\Throwable $e) {
+            error_log('claudeScheduleCheck: ' . $e->getMessage());
+        }
+    });
+}
+
+/**
+ * Once a week: is every model in CLAUDE_MODELS still offered, and is any of
+ * them within 60 days of a retirement date? Each warning is emailed until it
+ * has gone out once. Called after the response (claudeScheduleCheck).
+ */
+function claudeWeeklyCheck(bool $force = false): void {
     $state = claudeStateGet('__weekly');
     $due = $force || !$state || empty($state['alerted_at'])
         || strtotime($state['alerted_at']) < time() - 7 * 86400;
@@ -333,7 +355,12 @@ function claudeWeeklyCheck(bool $force = false): array {
                 $s['note']);
         }
     }
+}
 
+/** The current warnings (job => sentence), from the database only — no call
+ *  to Anthropic, so a page can show them without waiting. */
+function claudeWarnings(): array {
+    $warnings = [];
     foreach (CLAUDE_MODELS as $job => $cfg) {
         $s = claudeStateGet($job);
         if (!$s) continue;

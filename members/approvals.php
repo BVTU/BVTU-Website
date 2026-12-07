@@ -37,8 +37,9 @@ if (!expCanReview($email) && !lpCanReview($email)) {
 $notice = $_GET['notice'] ?? '';
 $error  = $_GET['error']  ?? '';
 
-// A Claude model retired or retiring. Runs the weekly check if it is due.
-$claudeWarnings = claudeWeeklyCheck();
+// A Claude model retired or retiring. The weekly check, if due, runs after the page is sent.
+$claudeWarnings = claudeWarnings();
+claudeScheduleCheck();
 $claudeJobNames = ['receipts' => 'Receipt reading', 'bctf_form' => 'BCTF form reading',
                    'invoices' => 'Invoice reading', 'ask' => 'Ask search', 'contract' => 'Contract Assistant'];
 
