@@ -322,7 +322,6 @@ $member   = $loggedIn ? getMember() : null;
       border-radius: 100px;
       white-space: nowrap;
     }
-    .effective-2026 { background: #dbeafe; color: #1e40af; }
     .effective-2028 { background: #fef3c7; color: #92400e; }
 
     /*
@@ -406,30 +405,15 @@ $member   = $loggedIn ? getMember() : null;
           Upcoming Provincial Extended Health Plan Improvements
         </div>
         <p>The BCTF has negotiated the following improvements to the Provincial Extended Health Benefit Plan with Pacific Blue Cross. The tables and limits elsewhere on this page reflect <strong>current</strong> coverage — the changes below take effect on the dates noted.</p>
-        <table class="coverage-table">
+        <table class="coverage-table" style="margin-bottom:0;">
           <thead>
             <tr><th>Improvement</th><th>Effective</th><th>Details</th></tr>
           </thead>
           <tbody>
             <tr>
-              <td><strong>Gender Affirming Care</strong> <span style="display:block;"><span class="effective-badge effective-2026">New benefit</span></span></td>
-              <td><span class="effective-badge effective-2026">Jul 1, 2026</span></td>
-              <td>New coverage under the Pacific Blue Cross Core + Enhanced plan, up to a <strong>$30,000 lifetime maximum</strong>. Contact Pacific Blue Cross directly or log in to your member account for full benefit details and any required pre-authorization before accessing care.</td>
-            </tr>
-            <tr>
               <td><strong>Gender Affirming Care — lifetime max increase</strong></td>
               <td><span class="effective-badge effective-2028">Jul 1, 2028</span></td>
-              <td>Lifetime maximum increases to a total of <strong>$50,000</strong> — the remaining $20,000 becomes available on this date.</td>
-            </tr>
-            <tr>
-              <td><strong>Hearing aids</strong></td>
-              <td><span class="effective-badge effective-2026">Jul 1, 2026</span></td>
-              <td>Maximum increases from $3,500 to <strong>$4,000 per 48 months</strong>.</td>
-            </tr>
-            <tr>
-              <td><strong>Audiologist services</strong></td>
-              <td><span class="effective-badge effective-2026">Jul 1, 2026</span></td>
-              <td>Audiologist services become included under the speech therapy benefit.</td>
+              <td>Lifetime maximum increases from $30,000 to a total of <strong>$50,000</strong> — the remaining $20,000 becomes available on this date.</td>
             </tr>
             <tr>
               <td><strong>Counselling services</strong></td>
@@ -438,7 +422,6 @@ $member   = $loggedIn ? getMember() : null;
             </tr>
           </tbody>
         </table>
-        <p style="margin-bottom:0;font-size:.85rem;"><strong>Already in effect:</strong> counselling now includes psychologist, registered clinical counsellor, and registered social worker services up to $1,500/year; Shingles and HPV vaccines are now covered; the vision care maximum is $650 per 24 months; and naturopath coverage is $1,000/year. These are reflected in the tables below.</p>
       </div>
 
       <!-- ── At-a-Glance Highlights ──────────────────────────────── -->
@@ -640,7 +623,7 @@ $member   = $loggedIn ? getMember() : null;
               <tr>
                 <td><strong>Speech Therapist</strong></td>
                 <td><span class="coverage-pct">$800</span>/person/year</td>
-                <td>In-person and online · $200 initial / $175 subsequent · 80/100%<span class="coverage-note">Audiologist services will be included under this benefit effective <strong>July 1, 2026</strong></span></td>
+                <td>In-person and online · $200 initial / $175 subsequent · 80/100%<span class="coverage-note">Includes audiologist services</span></td>
               </tr>
             </tbody>
           </table>
@@ -694,9 +677,9 @@ $member   = $loggedIn ? getMember() : null;
           <summary class="ben-section-head">
             <span class="ben-section-icon"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></span>
             Gender Affirming Care
-            <span class="effective-badge effective-2026">New — Jul 1, 2026</span>
+            <span class="tier-badge tier-80">$30,000 lifetime max</span>
           </summary>
-          <p style="font-size:.88rem;color:var(--gray-600);margin-bottom:.9rem;">Effective <strong>July 1, 2026</strong>, Gender Affirming Care is covered under the Pacific Blue Cross Core + Enhanced plan up to a <strong>$30,000 lifetime maximum</strong>. The lifetime maximum increases to a total of <strong>$50,000</strong> effective <strong>July 1, 2028</strong>, when the remaining $20,000 becomes available.</p>
+          <p style="font-size:.88rem;color:var(--gray-600);margin-bottom:.9rem;">Gender Affirming Care is covered under the Pacific Blue Cross Core + Enhanced plan up to a <strong>$30,000 lifetime maximum</strong>. The lifetime maximum increases to a total of <strong>$50,000</strong> effective <strong>July 1, 2028</strong>, when the remaining $20,000 becomes available.</p>
           <div class="info-box" style="font-size:.88rem;">
             <strong>Before accessing care:</strong> contact Pacific Blue Cross directly at <strong>1-888-275-4672</strong> or log in to your <a href="https://service.pac.bluecross.ca/member/login/" target="_blank" rel="noopener">PBC member account</a> for full details on what's covered under this benefit and to arrange any necessary pre-authorization.
           </div>
@@ -757,8 +740,8 @@ $member   = $loggedIn ? getMember() : null;
               </tr>
               <tr>
                 <td><strong>Hearing aids</strong></td>
-                <td><span class="coverage-pct">$3,500</span>/person per 48 months</td>
-                <td>Combined limit for aids + repairs · $50 family deductible · 80/100%<span class="coverage-note">Increasing to <strong>$4,000</strong> per 48 months effective <strong>July 1, 2026</strong></span></td>
+                <td><span class="coverage-pct">$4,000</span>/person per 48 months</td>
+                <td>Combined limit for aids + repairs · $50 family deductible · 80/100%</td>
               </tr>
               <tr>
                 <td><strong>Custom orthotics (one pair)</strong></td>
