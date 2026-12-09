@@ -481,7 +481,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
     </section>
 
     <!-- ── After the form ────────────────────────────────────────────── -->
-    <section class="rw-step" data-id="copies">
+    <section class="rw-step" data-id="copies" data-if="sentp!=yes">
       <p class="rw-kicker">Step 2</p>
       <h1>Share the copies</h1>
       <ul class="rw-list">
@@ -489,12 +489,12 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
         <li><span class="rw-num">2</span> Give one to your principal</li>
         <li><span class="rw-num">3</span> Send one to your local president</li>
       </ul>
-      <a class="rw-big line" href="mailto:lp54@bctf.ca?subject=Form%206A">Email the BVTU president</a>
-      <a class="rw-big line" href="mailto:president@cupe2145.ca?subject=Form%206A">CUPE 2145 members: email your president</a>
+      <a class="rw-big line" id="rw-pres-bvtu" href="mailto:lp54@bctf.ca?subject=Form%206A">Email the BVTU president</a>
+      <a class="rw-big line" id="rw-pres-cupe" href="mailto:president@cupe2145.ca?subject=Form%206A">CUPE 2145 members: email your president</a>
     </section>
 
     <section class="rw-step" data-id="worksafe" data-if="hurt!=no">
-      <p class="rw-kicker">Step 3</p>
+      <p class="rw-kicker" id="rw-ws-step">Step 3</p>
       <h1>Report it to WorkSafeBC too</h1>
       <p>Even if you haven't missed work. Symptoms that show up later count.</p>
       <a class="rw-phone" href="tel:+18889675377">1-888-967-5377</a>
@@ -850,6 +850,16 @@ function updateNext() {
   // Finish later: while there is something to finish, up to the form being made.
   const readyAt = steps.findIndex(x => x.dataset.id === 'ready');
   document.getElementById('rw-later-open').hidden = !(cur > 0 && cur < readyAt && !finished);
+  // Share the copies: only their own president, once they have said which.
+  if (id === 'copies') {
+    const u = a.union, bv = document.getElementById('rw-pres-bvtu'), cu = document.getElementById('rw-pres-cupe');
+    bv.hidden = u === 'cupe'; cu.hidden = u === 'bvtu';
+    cu.textContent = u === 'cupe' ? 'Email the CUPE 2145 president' : 'CUPE 2145 members: email your president';
+  }
+  if (id === 'worksafe') {
+    const copies = steps.find(x => x.dataset.id === 'copies');
+    document.getElementById('rw-ws-step').textContent = 'Step ' + (visible(copies) ? 3 : 2);
+  }
   const vis = steps.filter(visible), i = vis.indexOf(s);
   bar.style.width = Math.round((i / (vis.length - 1)) * 100) + '%';
 }
@@ -1135,6 +1145,9 @@ async function sendPdf(mode) {
     const r = await fetch('report-email.php', { method: 'POST', body: fd, credentials: 'same-origin' });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok) {
+      // Sent to the principal: their copy and the president's are done, so
+      // the "share the copies" step has nothing left to ask.
+      if (mode === 'principal') { a.sentp = 'yes'; save(); }
       ok.textContent = mode === 'principal' ? 'Sent to ' + p.name + '. Your copy is in your inbox.' : 'Sent. Check your inbox.';
       ok.hidden = false;
     } else { bad.textContent = j.error || 'It could not be sent. Save the PDF instead.'; bad.hidden = false; }
