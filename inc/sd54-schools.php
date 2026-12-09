@@ -9,10 +9,11 @@
  * member one correction, not a wrong form. Update this when the list is
  * reissued.
  *
- * 'email' is the principal's address, used only by report-email.php to send
- * the member's 6A when they ask it to. Blank means the walkthrough does not
- * offer that school a "send to principal" button. Never guessed from the name:
- * a misdirected injury report is worse than no button.
+ * 'admins' are who a member can send their 6A to from report.php, by
+ * report-email.php only. The first is the default; with more than one the
+ * member picks. Empty means no send button for that school. Addresses are as
+ * Cody supplied them (Dec 2026), never guessed from a name: a misdirected
+ * injury report is worse than no button.
  *
  * The BVLC address is printed as "3966 2rd Avenue" in the source; 2nd is
  * assumed.
@@ -25,31 +26,40 @@ function sd54Schools(): array {
     return [
         ['name' => 'Muheim Memorial Elementary', 'town' => 'Smithers',
          'address' => '3659 3rd Avenue, Smithers, BC V0J 2N0',
-         'contact' => 'Liliana Pesce, Principal', 'phone' => '250-847-2688', 'email' => ''],
+         'contact' => 'Liliana Pesce, Principal', 'phone' => '250-847-2688', 
+         'admins' => []],
         ['name' => 'Walnut Park Elementary', 'town' => 'Smithers',
          'address' => '4092 Mountainview Drive, Smithers, BC V0J 2N0',
-         'contact' => 'Jaksun Grice, Principal', 'phone' => '250-847-4464', 'email' => ''],
+         'contact' => 'Jaksun Grice, Principal', 'phone' => '250-847-4464', 
+         'admins' => [['name' => 'Jaksun Grice', 'email' => 'jaksun.grice@sd54.bc.ca']]],
         ['name' => 'Smithers Secondary', 'town' => 'Smithers',
          'address' => '4408 3rd Avenue, Smithers, BC V0J 2N0',
-         'contact' => 'Julie Krall, Principal', 'phone' => '250-847-2231', 'email' => ''],
+         'contact' => 'Julie Krall, Principal', 'phone' => '250-847-2231', 
+         'admins' => [['name' => 'Julie Krall', 'email' => 'jkrall@sd54.bc.ca'], ['name' => 'Craig Bolton', 'email' => 'craig.bolton@sd54.bc.ca'], ['name' => 'Scott Richmond', 'email' => 'scott.richmond@sd54.bc.ca']]],
         ['name' => 'Bulkley Valley Learning Centre', 'town' => 'Smithers',
          'address' => 'CMC Campus, Rm 121, 3966 2nd Avenue, Smithers, BC V0J 2N0',
-         'contact' => 'Matt Perry', 'phone' => '250-877-3218', 'email' => ''],
+         'contact' => 'Matt Perry', 'phone' => '250-877-3218', 
+         'admins' => []],
         ['name' => 'BV Education Connection', 'town' => 'Smithers',
          'address' => 'Box 758, Smithers, BC V0J 2N0',
-         'contact' => 'Jana Fox, Assistant Superintendent', 'phone' => '250-877-6820', 'email' => ''],
+         'contact' => 'Jana Fox, Assistant Superintendent', 'phone' => '250-877-6820', 
+         'admins' => []],
         ['name' => 'Telkwa Elementary', 'town' => 'Telkwa',
          'address' => '1000 Hankin Avenue, Telkwa, BC V0J 2X0',
-         'contact' => 'Dustin Hersee, Principal', 'phone' => '250-846-5851', 'email' => ''],
+         'contact' => 'Dustin Hersee, Principal', 'phone' => '250-846-5851', 
+         'admins' => [['name' => 'Dustin Hersee', 'email' => 'dustin.hersee@sd54.bc.ca']]],
         ['name' => 'Houston Secondary', 'town' => 'Houston',
          'address' => '1771 Walker Road, Houston, BC V0J 1Z0',
-         'contact' => 'Dwayne Anderson, Principal', 'phone' => '250-845-7217', 'email' => ''],
+         'contact' => 'Dwayne Anderson, Principal', 'phone' => '250-845-7217', 
+         'admins' => [['name' => 'Dwayne Anderson', 'email' => 'danderson@sd54.bc.ca']]],
         ['name' => 'Silverthorne Elementary', 'town' => 'Houston',
          'address' => '3455 13th Street, Houston, BC V0J 1Z0',
-         'contact' => 'Mark Fehr, Principal', 'phone' => '250-845-2228', 'email' => ''],
+         'contact' => 'Mark Fehr, Principal', 'phone' => '250-845-2228', 
+         'admins' => [['name' => 'Mark Fehr', 'email' => 'ma-fehr@sd54.bc.ca']]],
         ['name' => 'Twain Sullivan Elementary', 'town' => 'Houston',
          'address' => '1771 Walker Road, Houston, BC V0J 1Z0',
-         'contact' => 'Mary Neto, Principal', 'phone' => '250-845-2227', 'email' => ''],
+         'contact' => 'Mary Neto, Principal', 'phone' => '250-845-2227', 
+         'admins' => [['name' => 'Mary Neto', 'email' => 'mary.neto@sd54.bc.ca']]],
     ];
 }
 

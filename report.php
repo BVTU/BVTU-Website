@@ -444,6 +444,9 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
             <button type="button" class="rw-chip" data-v="cupe">CUPE 2145</button>
           </div>
         </div>
+        <div class="rw-field" id="rw-padmin-f" hidden><label>Send to</label>
+          <div class="rw-chips" data-pick="admin" id="rw-padmin"></div>
+        </div>
         <p class="rw-sub" id="rw-pwho" hidden></p>
         <button type="button" class="rw-big solid" id="rw-psend-btn" disabled>Send to my principal</button>
         <p class="rw-ok" id="rw-psent" hidden></p>
@@ -518,10 +521,9 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
 
 <style>.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }</style>
 <?php
-// The page needs to know whether a principal can be emailed, not the address.
+// The page needs who can be emailed at each school, not their addresses.
 $schoolsOut = array_map(function ($s) {
-    $s['mail'] = (bool)filter_var($s['email'] ?? '', FILTER_VALIDATE_EMAIL);
-    unset($s['email']);
+    $s['admins'] = array_map(function ($p) { return $p['name']; }, $s['admins'] ?? []);
     return $s;
 }, $schools);
 $unionsOut = array_map(function ($u) { return ['name' => $u['name'], 'president' => $u['president']]; }, reportUnions());
@@ -603,9 +605,14 @@ function fill() {
 }
 
 /** The send-to-principal block: only for a listed school with an address. */
+// a.admin is "school:person", so changing school drops the choice by itself.
 function principal() {
   const s = /^\d+$/.test(String(a.school ?? '')) ? window.BVTU_SCHOOLS[+a.school] : null;
-  return s && s.mail ? { school: +a.school, name: s.contact.split(',')[0] } : null;
+  if (!s || !s.admins.length) return null;
+  let i = s.admins.length === 1 ? 0 : -1;
+  const m = /^(\d+):(\d+)$/.exec(String(a.admin || ''));
+  if (m && +m[1] === +a.school && s.admins[+m[2]]) i = +m[2];
+  return { school: +a.school, admins: s.admins, admin: i, name: i >= 0 ? s.admins[i] : '' };
 }
 function updatePrincipal() {
   const p = principal(), box = document.getElementById('rw-psend');
@@ -613,9 +620,21 @@ function updatePrincipal() {
   if (!p) return;
   const u = window.BVTU_UNIONS[a.union];
   const btn = document.getElementById('rw-psend-btn'), who = document.getElementById('rw-pwho');
-  btn.textContent = 'Send to ' + p.name;
-  btn.disabled = !u;
-  who.hidden = !u;
+  const pickF = document.getElementById('rw-padmin-f'), pick = document.getElementById('rw-padmin');
+  pickF.hidden = p.admins.length < 2;
+  if (p.admins.length > 1) {
+    pick.textContent = '';
+    p.admins.forEach((n, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'rw-chip' + (i === p.admin ? ' sel' : '');
+      b.dataset.v = p.school + ':' + i; b.textContent = n;
+      pick.appendChild(b);
+    });
+  }
+  btn.textContent = p.name ? 'Send to ' + p.name : 'Send';
+  btn.disabled = !u || !p.name;
+  who.hidden = !u || !p.name;
+  if (!p.name) return;
   if (u) who.textContent = p.name + ' gets the form. You get a copy. The ' + u.president + ' gets a private copy.';
 }
 document.addEventListener('input', e => {
@@ -648,7 +667,7 @@ document.addEventListener('click', e => {
     const k = pick.parentElement.dataset.pick;
     a[k] = pick.dataset.v;
     // Who gets a copy is not on the form: no need to rebuild the PDF.
-    if (k === 'union') { save(); fill(); return; }
+    if (k === 'union' || k === 'admin') { save(); fill(); return; }
     changed(); return;
   }
   const chip = e.target.closest('[data-chips] .rw-chip');
@@ -971,7 +990,7 @@ async function sendPdf(mode) {
   document.querySelectorAll('#rw-sent, #rw-send-err, #rw-psent, #rw-psend-err').forEach(el => { el.hidden = true; });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { bad.textContent = 'Check your email address.'; bad.hidden = false; return; }
   const p = principal();
-  if (mode === 'principal' && (!p || !window.BVTU_UNIONS[a.union])) return;
+  if (mode === 'principal' && (!p || !p.name || !window.BVTU_UNIONS[a.union])) return;
   if (!pdfBlob) await makePdf();
   if (!pdfBlob) return;
   btn.disabled = true; btn.textContent = 'Sending…';
@@ -981,6 +1000,7 @@ async function sendPdf(mode) {
     fd.append('email', email);
     if (mode === 'principal') {
       fd.append('school', String(p.school));
+      fd.append('admin', String(p.admin));
       fd.append('union', a.union);
       fd.append('name', [a.first, a.last].filter(Boolean).join(' '));
     }

@@ -4,7 +4,7 @@
  * to themselves (to=me) or to their principal (to=principal).
  *
  * To the principal: the address comes from inc/sd54-schools.php by school
- * number, never from the request, so this cannot be pointed at anyone else.
+ * and administrator number, never from the request, so this cannot be pointed at anyone else.
  * The member is CC'd and is the Reply-To, so the principal answers them and
  * they have proof it went. The local president they chose is BCC'd, as the
  * page tells them before they send.
@@ -61,8 +61,10 @@ if ($to === 'principal') {
     $schools = sd54Schools();
     $i = (string)($_POST['school'] ?? '');
     $school = ctype_digit($i) ? ($schools[(int)$i] ?? null) : null;
-    if (!$school || !filter_var($school['email'] ?? '', FILTER_VALIDATE_EMAIL)) {
-        reFail(422, 'There is no address for that principal. Save the PDF instead.');
+    $j = (string)($_POST['admin'] ?? '');
+    $admin = ($school && ctype_digit($j)) ? ($school['admins'][(int)$j] ?? null) : null;
+    if (!$admin || !filter_var($admin['email'] ?? '', FILTER_VALIDATE_EMAIL)) {
+        reFail(422, 'There is no address for that person. Save the PDF instead.');
     }
     $union = reportUnions()[(string)($_POST['union'] ?? '')] ?? null;
     if (!$union) reFail(422, 'Choose your union.');
@@ -138,15 +140,14 @@ try {
         reFail(500, 'It could not be sent. Save the PDF instead.');
     }
     if ($to === 'principal') {
-        $contact = explode(',', $school['contact'])[0];
-        $body = "Dear {$contact},\n\n"
+        $body = "Dear {$admin['name']},\n\n"
               . "{$who} filled in the attached WorkSafeBC Form 6A (Worker's Report of Injury or "
               . "Occupational Disease to Employer) and asked that it be sent to you. They are copied; "
               . "reply to this email to reach them.\n\n"
               . "Sent from Report It, the reporting guide of the Bulkley Valley Teachers' Union "
               . "and CUPE Local 2145.";
         $sent = siteMailWithAttachments(
-            $school['email'],
+            $admin['email'],
             'Form 6A: ' . $who . ', ' . $school['name'],
             $body,
             [['path' => $tmp, 'name' => 'Form-6A.pdf']],
