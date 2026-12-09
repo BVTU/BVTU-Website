@@ -459,6 +459,15 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
         <div class="rw-field" id="rw-padmin-f" hidden><label>Send to</label>
           <div class="rw-chips" data-pick="admin" id="rw-padmin"></div>
         </div>
+        <div class="rw-field" id="rw-pany" hidden><label for="f-padmin">Send to</label>
+          <select id="f-padmin"></select>
+        </div>
+        <div id="rw-pother" hidden>
+          <div class="rw-field"><label for="f-oname">Their name</label>
+            <input id="f-oname" autocomplete="off"></div>
+          <div class="rw-field"><label for="f-oemail">Their email</label>
+            <input id="f-oemail" type="email" inputmode="email" autocomplete="off"></div>
+        </div>
         <p class="rw-sub" id="rw-pwho" hidden></p>
         <button type="button" class="rw-big solid" id="rw-psend-btn" disabled>Send to my principal</button>
         <p class="rw-ok" id="rw-psent" hidden></p>
@@ -669,14 +678,31 @@ function fill() {
 }
 
 /** The send-to-principal block: only for a listed school with an address. */
-// a.admin is "school:person", so changing school drops the choice by itself.
+// Who the form goes to. At a school with administrators on file: one of them
+// (a.admin is "school:person", so changing school drops the choice by itself).
+// Anywhere else: any administrator on the list, or someone the member names
+// (a.admin2 is "school:person" or "other", with a.oname and a.oemail).
+const okName = n => /^[\p{L}][\p{L} .'\u2019-]{0,59}$/u.test(String(n || '').trim());
+const okEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || '').trim());
+function listedAdmin(ref) {
+  const m = /^(\d+):(\d+)$/.exec(String(ref || ''));
+  const s = m ? window.BVTU_SCHOOLS[+m[1]] : null;
+  return s && s.admins[+m[2]] ? s.admins[+m[2]] : '';
+}
 function principal() {
-  const s = /^\d+$/.test(String(a.school ?? '')) ? window.BVTU_SCHOOLS[+a.school] : null;
-  if (!s || !s.admins.length) return null;
-  let i = s.admins.length === 1 ? 0 : -1;
-  const m = /^(\d+):(\d+)$/.exec(String(a.admin || ''));
-  if (m && +m[1] === +a.school && s.admins[+m[2]]) i = +m[2];
-  return { school: +a.school, admins: s.admins, admin: i, name: i >= 0 ? s.admins[i] : '' };
+  if (a.school === undefined || a.school === '') return null;
+  const own = /^\d+$/.test(String(a.school)) ? window.BVTU_SCHOOLS[+a.school] : null;
+  if (own && own.admins.length) {
+    let i = own.admins.length === 1 ? 0 : -1;
+    const m = /^(\d+):(\d+)$/.exec(String(a.admin || ''));
+    if (m && +m[1] === +a.school && own.admins[+m[2]]) i = +m[2];
+    return { mode: 'own', school: +a.school, admins: own.admins, admin: i,
+             ref: i >= 0 ? a.school + ':' + i : '', name: i >= 0 ? own.admins[i] : '' };
+  }
+  const ref = String(a.admin2 || '');
+  let name = listedAdmin(ref);
+  if (ref === 'other') name = okName(a.oname) && okEmail(a.oemail) ? String(a.oname).trim() : '';
+  return { mode: 'any', school: own ? +a.school : null, admins: [], admin: -1, ref: name ? ref : '', name };
 }
 function updatePrincipal() {
   const p = principal(), box = document.getElementById('rw-psend');
@@ -686,6 +712,16 @@ function updatePrincipal() {
   const btn = document.getElementById('rw-psend-btn'), who = document.getElementById('rw-pwho');
   const pickF = document.getElementById('rw-padmin-f'), pick = document.getElementById('rw-padmin');
   pickF.hidden = p.admins.length < 2;
+  const anyF = document.getElementById('rw-pany'), sel = document.getElementById('f-padmin');
+  anyF.hidden = p.mode !== 'any';
+  document.getElementById('rw-pother').hidden = !(p.mode === 'any' && a.admin2 === 'other');
+  if (p.mode === 'any') {
+    if (sel.value !== String(a.admin2 || '')) sel.value = String(a.admin2 || '');
+    [['f-oname', 'oname'], ['f-oemail', 'oemail']].forEach(([id, k]) => {
+      const el = document.getElementById(id);
+      if (document.activeElement !== el) el.value = a[k] || '';
+    });
+  }
   if (p.admins.length > 1) {
     pick.textContent = '';
     p.admins.forEach((n, i) => {
@@ -1064,7 +1100,7 @@ async function sendPdf(mode) {
   document.querySelectorAll('#rw-sent, #rw-send-err, #rw-psent, #rw-psend-err').forEach(el => { el.hidden = true; });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { bad.textContent = 'Check your email address.'; bad.hidden = false; return; }
   const p = principal();
-  if (mode === 'principal' && (!p || !p.name || !window.BVTU_UNIONS[a.union])) return;
+  if (mode === 'principal' && (!p || !p.name || !p.ref || !window.BVTU_UNIONS[a.union])) return;
   if (!pdfBlob) await makePdf();
   if (!pdfBlob) return;
   btn.disabled = true; btn.textContent = 'Sending…';
@@ -1073,8 +1109,9 @@ async function sendPdf(mode) {
     fd.append('to', mode);
     fd.append('email', email);
     if (mode === 'principal') {
-      fd.append('school', String(p.school));
-      fd.append('admin', String(p.admin));
+      fd.append('school', p.school === null ? '' : String(p.school));
+      fd.append('admin', p.ref);
+      if (p.ref === 'other') { fd.append('oname', String(a.oname).trim()); fd.append('oemail', String(a.oemail).trim()); }
       fd.append('union', a.union);
       fd.append('name', [a.first, a.last].filter(Boolean).join(' '));
     }
@@ -1101,6 +1138,26 @@ function resetTurnstile(boxId) {
   if (window.turnstile && w) { try { window.turnstile.reset(w); } catch (e) {} }
 }
 document.getElementById('rw-send').addEventListener('click', () => sendPdf('me'));
+
+// The "send to" list for a school with no administrator on file: everyone
+// listed, by school, then someone else.
+(function () {
+  const sel = document.getElementById('f-padmin');
+  const opt = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; return o; };
+  sel.appendChild(opt('', 'Choose…'));
+  window.BVTU_SCHOOLS.forEach((s, i) => {
+    if (!s.admins.length) return;
+    const g = document.createElement('optgroup'); g.label = s.name;
+    s.admins.forEach((n, j) => g.appendChild(opt(i + ':' + j, n)));
+    sel.appendChild(g);
+  });
+  sel.appendChild(opt('other', 'Someone else'));
+  // Who it goes to is not on the form: no need to rebuild the PDF.
+  sel.addEventListener('change', () => { a.admin2 = sel.value; save(); updatePrincipal(); });
+  [['f-oname', 'oname'], ['f-oemail', 'oemail']].forEach(([id, k]) => {
+    document.getElementById(id).addEventListener('input', e => { a[k] = e.target.value; save(); updatePrincipal(); });
+  });
+})();
 document.getElementById('rw-psend-btn').addEventListener('click', () => sendPdf('principal'));
 
 // ── Finish later ─────────────────────────────────────────────────────────

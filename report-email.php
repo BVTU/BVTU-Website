@@ -3,8 +3,13 @@
  * report-email.php — email the Form 6A a member filled in on report.php,
  * to themselves (to=me) or to their principal (to=principal).
  *
- * To the principal: the address comes from inc/sd54-schools.php by school
- * and administrator number, never from the request, so this cannot be pointed at anyone else.
+ * To the principal: a listed administrator's address comes from
+ * inc/sd54-schools.php by school and administrator number, never from the
+ * request. Where the member's school has no one listed, they may pick any
+ * listed administrator, or name someone else and type the address; that is
+ * the one recipient taken from the request, and it gets the same checks and
+ * limits (ten an hour per recipient), and the member is always copied, so
+ * nothing goes to a principal without the member seeing it.
  * The member is CC'd and is the Reply-To, so the principal answers them and
  * they have proof it went. The local president they chose is BCC'd, as the
  * page tells them before they send.
@@ -60,10 +65,26 @@ if ($to !== 'me' && $to !== 'principal') reFail(422, 'Not allowed.');
 $school = $union = null; $who = '';
 if ($to === 'principal') {
     $schools = sd54Schools();
+    $nameOk = function (string $n): bool { return (bool)preg_match("/^[\p{L}][\p{L} .'\x{2019}-]{0,59}$/u", $n); };
+    // The member's own school, for the subject line. Absent for "somewhere else".
     $i = (string)($_POST['school'] ?? '');
     $school = ctype_digit($i) ? ($schools[(int)$i] ?? null) : null;
-    $j = (string)($_POST['admin'] ?? '');
-    $admin = ($school && ctype_digit($j)) ? ($school['admins'][(int)$j] ?? null) : null;
+    // Who it goes to: "s:i", an administrator on the list (any school's, for a
+    // school with none of its own); "other", someone the member names; or a
+    // bare index into the member's school, as pages loaded before Dec 2026 send.
+    $ref = (string)($_POST['admin'] ?? '');
+    $admin = null;
+    if ($ref === 'other') {
+        $on = trim(preg_replace('/\s+/u', ' ', (string)($_POST['oname'] ?? '')));
+        $oe = trim((string)($_POST['oemail'] ?? ''));
+        if (!$nameOk($on)) reFail(422, 'Check their name.');
+        if (!filter_var($oe, FILTER_VALIDATE_EMAIL) || strlen($oe) > 254) reFail(422, 'Check their email address.');
+        $admin = ['name' => $on, 'email' => $oe];
+    } elseif (preg_match('/^(\d{1,3}):(\d{1,3})$/', $ref, $m)) {
+        $admin = $schools[(int)$m[1]]['admins'][(int)$m[2]] ?? null;
+    } elseif ($school && ctype_digit($ref)) {
+        $admin = $school['admins'][(int)$ref] ?? null;
+    }
     if (!$admin || !filter_var($admin['email'] ?? '', FILTER_VALIDATE_EMAIL)) {
         reFail(422, 'There is no address for that person. Save the PDF instead.');
     }
@@ -72,7 +93,7 @@ if ($to === 'principal') {
     // The member's name, for the principal's subject line. Letters, spaces and
     // name punctuation only: it is shown to someone else under our name.
     $who = trim(preg_replace('/\s+/u', ' ', (string)($_POST['name'] ?? '')));
-    if (!preg_match("/^[\p{L}][\p{L} .'\x{2019}-]{0,59}$/u", $who)) reFail(422, 'Check your name.');
+    if (!$nameOk($who)) reFail(422, 'Check your name.');
 }
 
 $f = $_FILES['pdf'] ?? null;
@@ -89,7 +110,7 @@ if (turnstileCheck($_POST['cf-turnstile-response'] ?? '', turnstileClientIp()) =
 // principal: see inc/report-limit.php.
 $peer = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
 if (!reportRateHit('ip:' . $peer, 5, 'report-email') || !reportRateHit('site', 30, 'report-email')
-    || ($to === 'principal' && !reportRateHit('school:' . $school['name'], 10, 'report-email'))) {
+    || ($to === 'principal' && !reportRateHit('to:' . strtolower($admin['email']), 10, 'report-email'))) {
     reFail(429, 'Too many emails from here just now. Save the PDF instead.');
 }
 
@@ -116,7 +137,7 @@ try {
               . "and CUPE Local 2145.";
         $sent = siteMailWithAttachments(
             $admin['email'],
-            'Form 6A: ' . $who . ', ' . $school['name'],
+            'Form 6A: ' . $who . ($school ? ', ' . $school['name'] : ''),
             $body,
             [['path' => $tmp, 'name' => 'Form-6A.pdf']],
             $email, $who, '',
