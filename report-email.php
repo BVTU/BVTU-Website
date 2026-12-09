@@ -58,30 +58,44 @@ if (turnstileCheck($_POST['cf-turnstile-response'] ?? '', turnstileClientIp()) =
 }
 
 /*
- * Five an hour per address. A file in the temp directory rather than a table:
- * it needs no schema, holds only a hash of the IP and some timestamps, and
- * losing it costs nothing. A school's staff share one IP, so five, not one.
+ * Five an hour per connection, and thirty an hour for the whole site. Files
+ * in the temp directory rather than a table: no schema, nothing in them but a
+ * hash and some timestamps, and losing them costs nothing. A school's staff
+ * share one address, so five, not one.
+ *
+ * Keyed on REMOTE_ADDR, as event-db.php's limits are. Not on
+ * turnstileClientIp(): that prefers CF-Connecting-IP, which a caller talking
+ * to the server directly can set to anything, getting a fresh allowance per
+ * request. The site-wide cap stops volume whatever the address turns out to be.
  */
-$ip  = turnstileClientIp() ?: 'unknown';
-$rl  = rtrim(sys_get_temp_dir(), '/') . '/bvtu-report-' . sha1($ip . '|report-email') . '.json';
-$now = time();
-// One lock around read, check and write, so simultaneous requests queue
-// rather than all reading the same count and all passing.
-$fh = @fopen($rl, 'c+');
-if ($fh && flock($fh, LOCK_EX)) {
-    $hits = json_decode((string)stream_get_contents($fh), true) ?: [];
-    $hits = array_values(array_filter($hits, function ($t) use ($now) { return is_int($t) && $t > $now - 3600; }));
-    if (count($hits) >= 5) {
-        flock($fh, LOCK_UN); fclose($fh);
-        reFail(429, 'Too many emails from here just now. Save the PDF instead.');
+function reHit(string $key, int $max): bool {
+    $file = rtrim(sys_get_temp_dir(), '/') . '/bvtu-report-' . sha1($key . '|report-email') . '.json';
+    $now  = time();
+    $fh   = @fopen($file, 'c+');
+    if (!$fh) return true;                      // cannot count: do not block a member
+    $ok = true;
+    // One lock around read, check and write, so simultaneous requests queue
+    // rather than all reading the same count and all passing.
+    if (flock($fh, LOCK_EX)) {
+        $hits = json_decode((string)stream_get_contents($fh), true) ?: [];
+        $hits = array_values(array_filter($hits, function ($t) use ($now) { return is_int($t) && $t > $now - 3600; }));
+        if (count($hits) >= $max) {
+            $ok = false;
+        } else {
+            $hits[] = $now;
+            ftruncate($fh, 0); rewind($fh);
+            fwrite($fh, json_encode($hits));
+            fflush($fh);
+        }
+        flock($fh, LOCK_UN);
     }
-    $hits[] = $now;
-    ftruncate($fh, 0); rewind($fh);
-    fwrite($fh, json_encode($hits));
-    fflush($fh);
-    flock($fh, LOCK_UN);
+    fclose($fh);
+    return $ok;
 }
-if ($fh) fclose($fh);
+$peer = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+if (!reHit('ip:' . $peer, 5) || !reHit('site', 30)) {
+    reFail(429, 'Too many emails from here just now. Save the PDF instead.');
+}
 
 $tmp = tempnam(sys_get_temp_dir(), 'bvtu6a');
 $sent = false;
