@@ -1126,11 +1126,12 @@ async function sendPdf(mode) {
   const email = document.getElementById('f-email').value.trim();
   document.querySelectorAll('#rw-sent, #rw-send-err, #rw-psent, #rw-psend-err').forEach(el => { el.hidden = true; });
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { bad.textContent = 'Check your email address.'; bad.hidden = false; return; }
+  const sentAt = edits;            // who it goes to and what it says, as of the tap
   const p = principal();
   if (mode === 'principal' && (!p || !p.name || !p.ref || !window.BVTU_UNIONS[a.union])) return;
   if (!pdfBlob) await makePdf();
-  if (!pdfBlob) return;
-  const sentAt = edits;
+  // Changed while the form was being made: send nothing; the button is there to tap again.
+  if (!pdfBlob || edits !== sentAt) return;
   btn.disabled = true; btn.textContent = 'Sending…';
   try {
     const fd = new FormData();
