@@ -103,6 +103,10 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
     .rw-field input, .rw-field textarea, .rw-field select {
       width: 100%; font: inherit; font-size: 1.1rem; padding: .8rem .9rem; border: 2px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); }
     .rw-field textarea { min-height: 9rem; resize: vertical; line-height: 1.45; }
+    .rw-pad { display: block; width: 100%; aspect-ratio: 3 / 1; background: #fff; border: 1.5px solid var(--line); border-radius: 12px;
+              touch-action: none; cursor: crosshair; margin: 1rem 0 .5rem;
+              background-image: linear-gradient(transparent calc(75% - 1px), #c9d3cd calc(75% - 1px), #c9d3cd 75%, transparent 75%); }
+    .rw-pad-clear { appearance: none; border: 0; background: none; color: var(--g); font: inherit; font-weight: 700; cursor: pointer; padding: .3rem 0; }
     .rw-field input:focus, .rw-field textarea:focus { outline: none; border-color: var(--g); box-shadow: 0 0 0 3px rgba(27,107,66,.15); }
     .rw-row { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; }
     .rw-row-3 { grid-template-columns: 1fr 1fr 4.5rem; }
@@ -436,9 +440,16 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       <ul class="rw-review" id="rw-review"></ul>
     </section>
 
+    <section class="rw-step" data-id="sign" data-if="fill=yes">
+      <h1>Sign it</h1>
+      <p class="rw-sub">With your finger or mouse.</p>
+      <canvas class="rw-pad" id="rw-pad" aria-label="Signature"></canvas>
+      <button type="button" class="rw-pad-clear" id="rw-pad-clear" hidden>Clear</button>
+    </section>
+
     <section class="rw-step" data-id="ready" data-if="fill=yes">
       <h1>Your Form 6A is ready</h1>
-      <p>Print it, sign it, and give it to your principal.</p>
+      <p id="rw-ready-how">Print it, sign it, and give it to your principal.</p>
       <p class="rw-err" id="rw-make-err" hidden></p>
       <div class="rw-note" id="rw-over" hidden>
         <span id="rw-over-n"></span>
@@ -841,7 +852,7 @@ function complete(s) {
 }
 function updateNext() {
   const s = steps[cur], id = s.dataset.id;
-  const labels = { start: offerResume ? 'Start over' : 'Start', review: 'Make my 6A', end: '' };
+  const labels = { start: offerResume ? 'Start over' : 'Start', sign: 'Make my 6A', end: '' };
   nextBtn.textContent = labels[id] !== undefined ? labels[id] : 'Next';
   foot.hidden = id === 'end' || (s.dataset.auto !== undefined && !complete(s));
   nextBtn.disabled = !complete(s);
@@ -874,7 +885,12 @@ function show(i, dir, push = true) {
   s.classList.add('on');
   stage.scrollTop = 0;
   if (s.dataset.id === 'review') renderReview();
-  if (s.dataset.id === 'ready') makePdf();
+  if (s.dataset.id === 'sign') drawPad();
+  if (s.dataset.id === 'ready') {
+    document.getElementById('rw-ready-how').textContent = signed()
+      ? 'Give it to your principal.' : 'Print it, sign it, and give it to your principal.';
+    makePdf();
+  }
   if (s.dataset.id === 'end') { forget(); finished = true; }
   fill(); updateNext(); save();
   if (push) history.pushState({ i: cur, d: ((history.state && history.state.d) || 0) + 1 }, '');
@@ -1091,6 +1107,8 @@ async function buildPdf() {
         }
       }
     }
+    const ink = sigInk();
+    if (ink) doc.annotationStorage.setValue('pdfjs_internal_editor_0', ink);
     const out = await doc.saveDocument();
     // Answers changed while this was building: these bytes are already wrong.
     if (myRev !== rev) return steps[cur].dataset.id === 'ready' ? buildPdf() : undefined;
@@ -1193,6 +1211,89 @@ document.getElementById('f-email').addEventListener('input', () => { if (a.sentp
   });
 })();
 document.getElementById('rw-psend-btn').addEventListener('click', () => sendPdf('principal'));
+
+// ── Signature ────────────────────────────────────────────────────────────
+// a.sig: strokes drawn on the pad, each [x, y, x, y, …] as fractions of the
+// pad (y down), to three places. When the PDF is made they are scaled to fit
+// the form's "Worker's signature" box and added as one ink mark, which
+// inc/pdf6a-check.php accepts only inside that box.
+const SIG = { pageIndex: 1, rect: [285.106, 128.225, 580.323, 151.045] };  // fields.json "signature"
+const PAD_W = 3;                  // the pad is 3 wide for 1 high (.rw-pad)
+const SIG_MAX = 3000;             // numbers in all; the server allows 8000
+const pad = document.getElementById('rw-pad');
+function signed() { return Array.isArray(a.sig) && a.sig.some(st => Array.isArray(st) && st.length >= 2); }
+function sigSize() { return (a.sig || []).reduce((n, st) => n + st.length, 0); }
+function drawPad() {
+  const r = pad.getBoundingClientRect();
+  if (!r.width) return;
+  const dpr = window.devicePixelRatio || 1;
+  pad.width = Math.round(r.width * dpr); pad.height = Math.round(r.height * dpr);
+  const c = pad.getContext('2d');
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.lineWidth = 2.4; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#0b1f14';
+  (a.sig || []).forEach(st => {
+    c.beginPath();
+    for (let i = 0; i < st.length; i += 2) {
+      const x = st[i] * r.width, y = st[i + 1] * r.height;
+      if (i) c.lineTo(x, y); else c.moveTo(x, y);
+    }
+    if (st.length === 2) c.lineTo(st[0] * r.width + 0.1, st[1] * r.height);
+    c.stroke();
+  });
+  document.getElementById('rw-pad-clear').hidden = !signed();
+}
+function padPoint(e) {
+  const r = pad.getBoundingClientRect();
+  const f = v => Math.round(Math.min(1, Math.max(0, v)) * 1000) / 1000;
+  return [f((e.clientX - r.left) / r.width), f((e.clientY - r.top) / r.height)];
+}
+let stroke = null;
+pad.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (!Array.isArray(a.sig)) a.sig = [];
+  if (a.sig.length >= 100 || sigSize() >= SIG_MAX) return;
+  try { pad.setPointerCapture(e.pointerId); } catch (x) {}
+  stroke = padPoint(e);
+  a.sig.push(stroke);
+  drawPad();
+});
+pad.addEventListener('pointermove', e => {
+  if (!stroke || sigSize() >= SIG_MAX) return;
+  const [x, y] = padPoint(e), n = stroke.length;
+  if (Math.hypot((x - stroke[n - 2]) * PAD_W, y - stroke[n - 1]) < 0.012) return;
+  stroke.push(x, y);
+  drawPad();
+});
+// The signature is on the form: a new one means a new PDF, and anything sent is out of date.
+function endStroke() { if (!stroke) return; stroke = null; stale(); save(); }
+pad.addEventListener('pointerup', endStroke);
+pad.addEventListener('pointercancel', endStroke);
+document.getElementById('rw-pad-clear').addEventListener('click', () => { delete a.sig; stale(); save(); drawPad(); });
+window.addEventListener('resize', () => { if (steps[cur].dataset.id === 'sign') drawPad(); });
+
+/** The signature as pdf.js's ink annotation, fitted into the box: left-aligned, centred up and down. */
+function sigInk() {
+  if (!signed()) return null;
+  const strokes = a.sig.filter(st => Array.isArray(st) && st.length >= 2);
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  strokes.forEach(st => { for (let i = 0; i < st.length; i += 2) {
+    minX = Math.min(minX, st[i] * PAD_W); maxX = Math.max(maxX, st[i] * PAD_W);
+    minY = Math.min(minY, st[i + 1]);     maxY = Math.max(maxY, st[i + 1]);
+  } });
+  const [x0, y0, x1, y1] = SIG.rect, m = 1.5;
+  const bw = Math.max(maxX - minX, 0.01), bh = Math.max(maxY - minY, 0.01);
+  const k = Math.min((x1 - x0 - 2 * m) / bw, (y1 - y0 - 2 * m) / bh);
+  const top = y1 - m - ((y1 - y0 - 2 * m) - bh * k) / 2;
+  const r2 = v => Math.round(v * 100) / 100;
+  const points = strokes.map(st => {
+    const o = [];
+    for (let i = 0; i < st.length; i += 2) o.push(r2(x0 + m + (st[i] * PAD_W - minX) * k), r2(top - (st[i + 1] - minY) * k));
+    return o;
+  });
+  const lines = points.map(p => { const e = []; for (let i = 0; i < p.length; i += 2) e.push(NaN, NaN, NaN, NaN, p[i], p[i + 1]); return e; });
+  return { annotationType: 15, color: [0, 0, 0], thickness: 1, opacity: 1, paths: { lines, points },
+           pageIndex: SIG.pageIndex, rect: SIG.rect.slice(), rotation: 0 };
+}
 
 // ── Finish later ─────────────────────────────────────────────────────────
 function hex(u) { return Array.from(u, x => x.toString(16).padStart(2, '0')).join(''); }

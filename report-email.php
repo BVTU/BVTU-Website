@@ -119,7 +119,8 @@ if (!reportRateHit('ip:' . $peer, 5, 'report-email') || !reportRateHit('site', 3
 
 // Only the 6A goes out under our name: see inc/pdf6a-check.php. Checked
 // after the spam check and the rate limit, so parsing is never free.
-if (!pdf6aIsFilledForm((string)file_get_contents($f['tmp_name']), __DIR__ . '/forms/worksafebc-form-6a.pdf')) {
+$signed = false;
+if (!pdf6aIsFilledForm((string)file_get_contents($f['tmp_name']), __DIR__ . '/forms/worksafebc-form-6a.pdf', $signed)) {
     reFail(422, 'That file is not the form.');
 }
 
@@ -136,6 +137,7 @@ try {
               . "{$who} filled in the attached WorkSafeBC Form 6A (Worker's Report of Injury or "
               . "Occupational Disease to Employer) and asked that it be sent to you. They are copied; "
               . "reply to this email to reach them.\n\n"
+              . ($signed ? "They signed it on screen.\n\n" : "They will sign it when they see you.\n\n")
               . "Sent from Report It, the reporting guide of the Bulkley Valley Teachers' Union "
               . "and CUPE Local 2145.";
         $sent = siteMailWithAttachments(
