@@ -294,11 +294,27 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
         <textarea id="f-how" name="how" data-req></textarea></div>
     </section>
 
+    <section class="rw-step" data-id="feel" data-if="fill=yes" data-form>
+      <h1>Since it happened, have you noticed any of these?</h1>
+      <p class="rw-sub">Tap all that fit.</p>
+      <div class="rw-chips" data-multi="feel">
+          <button type="button" class="rw-chip" data-v="Anxious or on edge" aria-pressed="false">Anxious or on edge</button>
+          <button type="button" class="rw-chip" data-v="Trouble sleeping" aria-pressed="false">Trouble sleeping</button>
+          <button type="button" class="rw-chip" data-v="Nightmares or flashbacks" aria-pressed="false">Nightmares or flashbacks</button>
+          <button type="button" class="rw-chip" data-v="Jumpy or easily startled" aria-pressed="false">Jumpy or easily startled</button>
+          <button type="button" class="rw-chip" data-v="Low mood or tearful" aria-pressed="false">Low mood or tearful</button>
+          <button type="button" class="rw-chip" data-v="Hard to concentrate" aria-pressed="false">Hard to concentrate</button>
+          <button type="button" class="rw-chip" data-v="Dreading going back" aria-pressed="false">Dreading going back</button>
+          <button type="button" class="rw-chip" data-v="Angry or irritable" aria-pressed="false">Angry or irritable</button>
+          <button type="button" class="rw-chip" data-v="Numb or shut down" aria-pressed="false">Numb or shut down</button>
+      </div>
+    </section>
+
     <section class="rw-step" data-id="injury" data-if="fill=yes" data-form>
       <h1>How did it affect you?</h1>
-      <p class="rw-sub">Any part of your body, and how you felt or feel now.</p>
+      <p class="rw-sub">Your body, and anything else you've noticed.</p>
       <div class="rw-field"><label for="f-injury" class="sr">Describe the injury or effect</label>
-        <textarea id="f-injury" name="injury" data-req></textarea></div>
+        <textarea id="f-injury" name="injury"></textarea></div>
       <div class="rw-field"><label>Side of your body</label>
         <div class="rw-chips" data-pick="side">
           <button type="button" class="rw-chip" data-v="Left">Left</button>
@@ -555,6 +571,10 @@ function fill() {
   document.querySelectorAll('[data-pick]').forEach(g => {
     g.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('sel', a[g.dataset.pick] === b.dataset.v));
   });
+  document.querySelectorAll('[data-multi]').forEach(g => {
+    const list = Array.isArray(a[g.dataset.multi]) ? a[g.dataset.multi] : [];
+    g.querySelectorAll('[data-v]').forEach(b => { const on = list.includes(b.dataset.v); b.classList.toggle('sel', on); b.setAttribute('aria-pressed', String(on)); });
+  });
   document.querySelectorAll('[data-show]').forEach(el => { el.hidden = !test(el.dataset.show); });
   document.querySelectorAll('[data-school]').forEach(b => b.classList.toggle('sel', String(a.school ?? '') === b.dataset.school));
   document.getElementById('rw-school-more').hidden = !(a.school === 'other' || (ret !== null && a.school !== undefined));
@@ -576,6 +596,13 @@ document.addEventListener('click', e => {
     a[k] = v; changed();
     if (set.closest('[data-auto]')) advanceFrom(cur);
     return;
+  }
+  const multi = e.target.closest('[data-multi] [data-v]');
+  if (multi) {
+    const k = multi.parentElement.dataset.multi, v = multi.dataset.v;
+    const list = Array.isArray(a[k]) ? a[k] : [];
+    a[k] = list.includes(v) ? list.filter(x => x !== v) : list.concat(v);
+    changed(); return;
   }
   const pick = e.target.closest('[data-pick] [data-v]');
   if (pick) { a[pick.parentElement.dataset.pick] = pick.dataset.v; changed(); return; }
@@ -625,6 +652,8 @@ function complete(s) {
     const b = s.querySelector('[data-set]'); if (!b) return true;
     return a[b.dataset.set.split('=')[0]] !== undefined;
   }
+  // Physical, psychological or both: either a description or a symptom picked.
+  if (s.dataset.id === 'injury') return !!(a.injury || '').trim() || feelings().length > 0;
   if (s.dataset.id === 'school') return a.school !== undefined && !!(a.location || '').trim();
   if (s.dataset.id === 'where') return !!(a.spot || '').trim() && (a.site === 'school' || (a.site === 'away' && !!(a.awayaddr || '').trim()));
   return [...s.querySelectorAll('[data-req]')].every(el => (a[el.name] || '').trim() !== '');
@@ -708,6 +737,7 @@ function renderReview() {
     ['when', 'When', [a.idate, a.itime].filter(Boolean).join(' at ')],
     ['where', 'Where', [a.spot, a.site === 'away' ? a.awayaddr : ''].filter(Boolean).join(', ')],
     ['how', 'What happened', a.how],
+    ['feel', 'Since then', feelings().join(', ')],
     ['injury', 'Effect on you', [a.injury, a.side ? 'Side: ' + a.side : ''].filter(Boolean).join('\n')],
     ['told', 'First told', [a.toldname, a.tdate, a.ttime].filter(Boolean).join(', ')],
     ['super', 'Supervisor', a.super],
@@ -780,7 +810,10 @@ function fitOrFlow(text, box, note) {
 /** The three narrative boxes, with overflow carried into Additional information. */
 function narrative() {
   const how = fitOrFlow(a.how, BOX.how, '(continued in Additional information)');
-  const inj = fitOrFlow(a.injury, BOX.injury, '(continued in Additional information)');
+  // Field 16 asks for the injury in detail. Psychological effects are part of
+  // it, so the symptoms picked go in the same box, after anything typed.
+  const felt = feelings().length ? 'Since it happened: ' + feelings().map(f => f.toLowerCase()).join(', ') + '.' : '';
+  const inj = fitOrFlow([(a.injury || '').trim(), felt].filter(Boolean).join('\n'), BOX.injury, '(continued in Additional information)');
   const pri = a.prior === 'Yes' ? fitOrFlow(a.priorwhy, BOX.prior, '(continued in Additional information)') : { fit: '', rest: '' };
   const more = [how.rest && 'What happened, continued: ' + how.rest,
                 inj.rest && 'How it affected me, continued: ' + inj.rest,
@@ -789,6 +822,8 @@ function narrative() {
   const ext = fitOrFlow(more, BOX.extra, '(continued on attached page)');
   return { how: how.fit, injury: inj.fit, prior: pri.fit, extra: ext.fit, over: ext.rest.length };
 }
+
+function feelings() { return Array.isArray(a.feel) ? a.feel.filter(f => typeof f === 'string') : []; }
 
 function fields() {
   const [it, iap] = ampm(a.itime), [tt, tap] = ampm(a.ttime);
