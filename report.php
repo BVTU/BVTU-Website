@@ -116,6 +116,8 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
     .rw-chip.sel { background: var(--g); border-color: var(--g); color: #fff; }
     .rw-check { display: flex; gap: .7rem; align-items: flex-start; font-size: 1.05rem; padding: .8rem .9rem; border: 2px solid var(--line); border-radius: 12px; margin-top: .6rem; }
     .rw-check input { width: 1.4rem; height: 1.4rem; margin: .1rem 0 0; accent-color: var(--g); flex-shrink: 0; }
+    .rw-to-more { margin: 0 0 .4rem 1rem; padding-left: .9rem; border-left: 2px solid var(--line); }
+    .rw-to-more > .rw-field:first-child { margin-top: .6rem; }
 
     .rw-list { list-style: none; padding: 0; margin: 1rem 0; }
     .rw-list li { display: flex; gap: .8rem; align-items: center; font-size: 1.1rem; padding: .85rem 0; border-top: 1px solid #e2e8e4; }
@@ -455,38 +457,45 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
         <span id="rw-over-n"></span>
         <button type="button" class="rw-big line" data-edit="how" data-back="review">Shorten it</button>
       </div>
-      <a class="rw-big solid" id="rw-dl" href="#" download>Save the PDF</a>
+      <a class="rw-big line" id="rw-dl" href="#" download>Save the PDF</a>
       <button type="button" class="rw-big line" id="rw-share" hidden>Share or print</button>
 
       <div class="rw-field" style="margin-top:1.75rem"><label for="f-email">Your email</label>
         <input id="f-email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com"></div>
-      <div id="rw-psend" hidden>
-        <div class="rw-field"><label>Your union</label>
-          <div class="rw-chips" data-pick="union">
-            <button type="button" class="rw-chip" data-v="bvtu">BVTU</button>
-            <button type="button" class="rw-chip" data-v="cupe">CUPE 2145</button>
+      <div class="rw-field"><label>Email a copy to</label>
+        <p class="rw-sub" style="margin:0">All three should get one.</p>
+        <label class="rw-check"><input type="checkbox" id="rw-to-me" checked> Me</label>
+        <div id="rw-to-prin-f">
+          <label class="rw-check"><input type="checkbox" id="rw-to-prin" checked> My principal</label>
+          <div class="rw-to-more" id="rw-psend">
+            <div class="rw-field" id="rw-padmin-f" hidden><label>Which one</label>
+              <div class="rw-chips" data-pick="admin" id="rw-padmin"></div>
+            </div>
+            <div class="rw-field" id="rw-pany" hidden><label for="f-padmin">Who</label>
+              <select id="f-padmin"></select>
+            </div>
+            <div id="rw-pother" hidden>
+              <div class="rw-field"><label for="f-oname">Their name</label>
+                <input id="f-oname" autocomplete="off"></div>
+              <div class="rw-field"><label for="f-oemail">Their email</label>
+                <input id="f-oemail" type="email" inputmode="email" autocomplete="off" placeholder="name@sd54.bc.ca"></div>
+            </div>
           </div>
         </div>
-        <div class="rw-field" id="rw-padmin-f" hidden><label>Send to</label>
-          <div class="rw-chips" data-pick="admin" id="rw-padmin"></div>
+        <label class="rw-check"><input type="checkbox" id="rw-to-pres" checked> My union president</label>
+        <div class="rw-to-more" id="rw-pres-f">
+          <div class="rw-field"><label>Which union</label>
+            <div class="rw-chips" data-pick="union">
+              <button type="button" class="rw-chip" data-v="bvtu">BVTU</button>
+              <button type="button" class="rw-chip" data-v="cupe">CUPE 2145</button>
+            </div>
+          </div>
         </div>
-        <div class="rw-field" id="rw-pany" hidden><label for="f-padmin">Send to</label>
-          <select id="f-padmin"></select>
-        </div>
-        <div id="rw-pother" hidden>
-          <div class="rw-field"><label for="f-oname">Their name</label>
-            <input id="f-oname" autocomplete="off"></div>
-          <div class="rw-field"><label for="f-oemail">Their email</label>
-            <input id="f-oemail" type="email" inputmode="email" autocomplete="off" placeholder="name@sd54.bc.ca"></div>
-        </div>
-        <p class="rw-sub" id="rw-pwho" hidden></p>
-        <button type="button" class="rw-big solid" id="rw-psend-btn" disabled>Send to my principal</button>
-        <p class="rw-ok" id="rw-psent" hidden></p>
-        <p class="rw-err" id="rw-psend-err" hidden></p>
       </div>
       <div id="rw-ts-ready"><?= turnstileWidget() ?></div>
-      <button type="button" class="rw-big line" id="rw-send">Email it to me</button>
-      <p class="rw-ok" id="rw-sent" hidden>Sent. Check your inbox.</p>
+      <p class="rw-sub" id="rw-pwho" hidden></p>
+      <button type="button" class="rw-big solid" id="rw-send" disabled>Send</button>
+      <p class="rw-ok" id="rw-sent" hidden></p>
       <p class="rw-err" id="rw-send-err" hidden></p>
     </section>
 
@@ -494,7 +503,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
     <section class="rw-step" data-id="copies" data-if="sentp!=yes">
       <p class="rw-kicker">Step 2</p>
       <h1>Share the copies</h1>
-      <ul class="rw-list">
+      <ul class="rw-list" id="rw-copies-list">
         <li><span class="rw-num">1</span> Keep one for yourself</li>
         <li><span class="rw-num">2</span> Give one to your principal</li>
         <li><span class="rw-num">3</span> Send one to your local president</li>
@@ -594,7 +603,7 @@ let finished = false;  // reached the end: answers are gone, so no going back in
 // Any change to the form, or to who gets it, means what was sent is out of
 // date: the "share the copies" step comes back.
 let edits = 0;                    // counts those changes, so a send that finishes late can tell
-function unsent() { delete a.sentp; edits++; }
+function unsent() { delete a.sentp; delete a.sentto; edits++; }
 function stale() { rev++; pdfBlob = null; unsent(); }
 let ret = null;  // the review step, when editing from it
 
@@ -732,38 +741,64 @@ function principal() {
   if (ref === 'other') name = okName(a.oname) && okEmail(a.oemail) ? String(a.oname).trim() : '';
   return { mode: 'any', school: own ? +a.school : null, admins: [], admin: -1, ref: name ? ref : '', name };
 }
-function updatePrincipal() {
-  const p = principal(), box = document.getElementById('rw-psend');
-  box.hidden = !p;
-  if (!p) return;
+// The send list: who is ticked (a.notme, a.noprin, a.nopres mark an untick,
+// so all three start ticked) and whether each is ready to go.
+function sendList() {
+  const p = principal();
+  const email = document.getElementById('f-email').value.trim();
+  const to = { me: !a.notme, principal: !!p && !a.noprin, president: !a.nopres };
   const u = window.BVTU_UNIONS[a.union];
-  const btn = document.getElementById('rw-psend-btn'), who = document.getElementById('rw-pwho');
-  const pickF = document.getElementById('rw-padmin-f'), pick = document.getElementById('rw-padmin');
-  pickF.hidden = p.admins.length < 2;
-  const anyF = document.getElementById('rw-pany'), sel = document.getElementById('f-padmin');
-  anyF.hidden = p.mode !== 'any';
-  document.getElementById('rw-pother').hidden = !(p.mode === 'any' && a.admin2 === 'other');
-  if (p.mode === 'any') {
-    if (sel.value !== String(a.admin2 || '')) sel.value = String(a.admin2 || '');
-    [['f-oname', 'oname'], ['f-oemail', 'oemail']].forEach(([id, k]) => {
-      const el = document.getElementById(id);
-      if (document.activeElement !== el) el.value = a[k] || '';
-    });
+  const ready = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    && (to.me || to.principal || to.president)
+    && (!to.principal || (!!p.name && !!p.ref))
+    && (!to.president || !!u);
+  return { p, u, to, email, ready };
+}
+function updatePrincipal() {
+  const L = sendList(), p = L.p;
+  document.getElementById('rw-to-me').checked = L.to.me;
+  document.getElementById('rw-to-prin-f').hidden = !p;
+  document.getElementById('rw-to-prin').checked = L.to.principal;
+  document.getElementById('rw-psend').hidden = !L.to.principal;
+  document.getElementById('rw-to-pres').checked = L.to.president;
+  document.getElementById('rw-pres-f').hidden = !L.to.president;
+  if (p) {
+    const pickF = document.getElementById('rw-padmin-f'), pick = document.getElementById('rw-padmin');
+    pickF.hidden = p.admins.length < 2;
+    const anyF = document.getElementById('rw-pany'), sel = document.getElementById('f-padmin');
+    anyF.hidden = p.mode !== 'any';
+    document.getElementById('rw-pother').hidden = !(p.mode === 'any' && a.admin2 === 'other');
+    if (p.mode === 'any') {
+      if (sel.value !== String(a.admin2 || '')) sel.value = String(a.admin2 || '');
+      [['f-oname', 'oname'], ['f-oemail', 'oemail']].forEach(([id, k]) => {
+        const el = document.getElementById(id);
+        if (document.activeElement !== el) el.value = a[k] || '';
+      });
+    }
+    if (p.admins.length > 1) {
+      pick.textContent = '';
+      p.admins.forEach((n, i) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'rw-chip' + (i === p.admin ? ' sel' : '');
+        b.dataset.v = p.school + ':' + i; b.textContent = n;
+        pick.appendChild(b);
+      });
+    }
   }
-  if (p.admins.length > 1) {
-    pick.textContent = '';
-    p.admins.forEach((n, i) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'rw-chip' + (i === p.admin ? ' sel' : '');
-      b.dataset.v = p.school + ':' + i; b.textContent = n;
-      pick.appendChild(b);
-    });
+  // Who gets it, in one line, once it is ready to go.
+  const names = [];
+  if (L.to.principal && p && p.name) names.push(p.name);
+  if (L.to.president && L.u) names.push('the ' + L.u.president);
+  if (L.to.me) names.push('you');
+  const who = document.getElementById('rw-pwho');
+  who.hidden = !L.ready;
+  if (L.ready) {
+    const list = names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
+    who.textContent = names.length > 1 ? list.charAt(0).toUpperCase() + list.slice(1) + ' each get a copy.'
+      : (names[0] === 'you' ? 'You get a copy.' : list + ' gets a copy.');
   }
-  btn.textContent = p.name ? 'Send to ' + p.name : 'Send';
-  btn.disabled = !u || !p.name;
-  who.hidden = !u || !p.name;
-  if (!p.name) return;
-  if (u) who.textContent = p.name + ' gets the form. You get a copy. The ' + u.president + ' gets a private copy.';
+  const btn = document.getElementById('rw-send');
+  if (btn.textContent !== 'Sending…') btn.disabled = !L.ready;
 }
 document.addEventListener('input', e => {
   const el = e.target;
@@ -866,8 +901,19 @@ function updateNext() {
   document.getElementById('rw-later-open').hidden = !(cur > 0 && cur < readyAt && !finished);
   // Share the copies: only their own president, once they have said which.
   if (id === 'copies') {
+    // Only who is still to get one, numbered afresh.
+    const have = a.sentto || [], list = document.getElementById('rw-copies-list');
+    const left = [['me', 'Keep one for yourself'], ['principal', 'Give one to your principal'], ['president', 'Send one to your local president']]
+      .filter(([k]) => !have.includes(k));
+    list.textContent = '';
+    left.forEach(([, t], n) => {
+      const li = document.createElement('li'), b = document.createElement('span');
+      b.className = 'rw-num'; b.textContent = String(n + 1);
+      li.append(b, ' ' + t); list.appendChild(li);
+    });
     const u = a.union, bv = document.getElementById('rw-pres-bvtu'), cu = document.getElementById('rw-pres-cupe');
-    bv.hidden = u === 'cupe'; cu.hidden = u === 'bvtu';
+    const presDone = have.includes('president');
+    bv.hidden = presDone || u === 'cupe'; cu.hidden = presDone || u === 'bvtu';
     cu.textContent = u === 'cupe' ? 'Email the CUPE 2145 president' : 'CUPE 2145 members: email your president';
   }
   if (id === 'worksafe') {
@@ -1136,50 +1182,52 @@ document.getElementById('rw-share').addEventListener('click', async () => {
   const dl = document.getElementById('rw-dl');
   try { await navigator.share({ files: [new File([pdfBlob], dl.download, { type: 'application/pdf' })], title: 'Form 6A' }); } catch (e) {}
 });
-async function sendPdf(mode) {
-  const ids = mode === 'principal'
-    ? ['rw-psend-btn', 'rw-psent', 'rw-psend-err'] : ['rw-send', 'rw-sent', 'rw-send-err'];
-  const [btn, ok, bad] = ids.map(id => document.getElementById(id));
-  const label = btn.textContent;
-  const email = document.getElementById('f-email').value.trim();
-  document.querySelectorAll('#rw-sent, #rw-send-err, #rw-psent, #rw-psend-err').forEach(el => { el.hidden = true; });
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { bad.textContent = 'Check your email address.'; bad.hidden = false; return; }
+async function sendPdf() {
+  const btn = document.getElementById('rw-send'), ok = document.getElementById('rw-sent'), bad = document.getElementById('rw-send-err');
+  ok.hidden = true; bad.hidden = true;
   const sentAt = edits;            // who it goes to and what it says, as of the tap
-  const p = principal();
-  if (mode === 'principal' && (!p || !p.name || !p.ref || !window.BVTU_UNIONS[a.union])) return;
+  const L = sendList();
+  if (!L.ready) { if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(L.email)) { bad.textContent = 'Check your email address.'; bad.hidden = false; } return; }
   if (!pdfBlob) await makePdf();
   // Changed while the form was being made: send nothing; the button is there to tap again.
   if (!pdfBlob || edits !== sentAt) return;
+  const want = Object.keys(L.to).filter(k => L.to[k]);
   btn.disabled = true; btn.textContent = 'Sending…';
   try {
     const fd = new FormData();
-    fd.append('to', mode);
-    fd.append('email', email);
-    if (mode === 'principal') {
-      fd.append('school', p.school === null ? '' : String(p.school));
-      fd.append('admin', p.ref);
-      if (p.ref === 'other') { fd.append('oname', String(a.oname).trim()); fd.append('oemail', String(a.oemail).trim()); }
-      fd.append('union', a.union);
-      fd.append('name', [a.first, a.last].filter(Boolean).join(' '));
+    fd.append('send', want.join(','));
+    fd.append('email', L.email);
+    fd.append('name', [a.first, a.last].filter(Boolean).join(' '));
+    if (L.p && L.p.school !== null) fd.append('school', String(L.p.school));
+    else if (/^\d+$/.test(String(a.school ?? ''))) fd.append('school', String(a.school));
+    if (L.to.principal) {
+      fd.append('admin', L.p.ref);
+      if (L.p.ref === 'other') { fd.append('oname', String(a.oname).trim()); fd.append('oemail', String(a.oemail).trim()); }
     }
+    if (L.to.president) fd.append('union', a.union);
     fd.append('pdf', pdfBlob, 'form-6a.pdf');
     const ts = document.querySelector('#rw-ts-ready [name="cf-turnstile-response"]');
     if (ts) fd.append('cf-turnstile-response', ts.value);
     const r = await fetch('report-email.php', { method: 'POST', body: fd, credentials: 'same-origin' });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok) {
-      // Sent to the principal: their copy and the president's are done, so
-      // the "share the copies" step has nothing left to ask.
-      if (mode === 'principal' && edits === sentAt) { a.sentp = 'yes'; save(); }
-      ok.textContent = mode === 'principal' ? 'Sent to ' + p.name + '. Your copy is in your inbox.' : 'Sent. Check your inbox.';
-      ok.hidden = false;
+      const got = want.filter(k => j.sent && j.sent[k]), missed = want.filter(k => !got.includes(k));
+      const label = k => k === 'me' ? 'you' : k === 'principal' ? L.p.name : 'the ' + L.u.president;
+      // Remember who has it, if nothing changed meanwhile: the "share the
+      // copies" step then lists only who is left, and goes once all three have it.
+      if (edits === sentAt) {
+        a.sentto = Array.from(new Set((a.sentto || []).concat(got)));
+        if (['me', 'principal', 'president'].every(k => a.sentto.includes(k) || (k === 'principal' && !L.p))) a.sentp = 'yes';
+        save();
+      }
+      ok.textContent = 'Sent to ' + got.map(label).join(', ') + '.'; ok.hidden = false;
+      if (missed.length) { bad.textContent = 'Not sent to ' + missed.map(label).join(', ') + '. Save the PDF for them.'; bad.hidden = false; }
     } else { bad.textContent = j.error || 'It could not be sent. Save the PDF instead.'; bad.hidden = false; }
   } catch (e) {
     bad.textContent = 'It could not be sent. Save the PDF instead.'; bad.hidden = false;
   }
-  btn.textContent = label;
-  btn.disabled = false;
-  if (mode === 'principal') updatePrincipal();
+  btn.textContent = 'Send';
+  updatePrincipal();
   resetTurnstile('rw-ts-ready');
 }
 // Turnstile tokens are single-use: get a fresh one for the next try.
@@ -1187,9 +1235,16 @@ function resetTurnstile(boxId) {
   const w = document.querySelector('#' + boxId + ' .cf-turnstile');
   if (window.turnstile && w) { try { window.turnstile.reset(w); } catch (e) {} }
 }
-document.getElementById('rw-send').addEventListener('click', () => sendPdf('me'));
+document.getElementById('rw-send').addEventListener('click', () => sendPdf());
 // Their own address is a recipient too: a new one means their copy went elsewhere.
-document.getElementById('f-email').addEventListener('input', () => { if (a.sentp) { unsent(); save(); } else edits++; });
+document.getElementById('f-email').addEventListener('input', () => { if (a.sentto) { unsent(); save(); } else edits++; updatePrincipal(); });
+// Ticking and unticking: who it goes to is not on the form, so no new PDF.
+[['rw-to-me', 'notme'], ['rw-to-prin', 'noprin'], ['rw-to-pres', 'nopres']].forEach(([id, k]) => {
+  document.getElementById(id).addEventListener('change', e => {
+    if (e.target.checked) delete a[k]; else a[k] = true;
+    unsent(); save(); updatePrincipal();
+  });
+});
 
 // The "send to" list for a school with no administrator on file: everyone
 // listed, by school, then someone else.
@@ -1210,7 +1265,6 @@ document.getElementById('f-email').addEventListener('input', () => { if (a.sentp
     document.getElementById(id).addEventListener('input', e => { a[k] = e.target.value; unsent(); save(); updatePrincipal(); });
   });
 })();
-document.getElementById('rw-psend-btn').addEventListener('click', () => sendPdf('principal'));
 
 // ── Signature ────────────────────────────────────────────────────────────
 // a.sig: strokes drawn on the pad, each [x, y, x, y, …] as fractions of the
