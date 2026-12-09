@@ -489,6 +489,10 @@ const bar = document.getElementById('rw-bar');
 let a = {};      // answers
 let cur = 0;     // index into steps
 let pdfUrl = null, pdfBlob = null;
+let rev = 0;           // bumped on every answer change; a PDF built from an older rev is thrown away
+let building = null;   // the PDF build in progress, so two taps do not start two
+let finished = false;  // reached the end: answers are gone, so no going back into them
+function stale() { rev++; pdfBlob = null; }
 let ret = null;  // the review step, when editing from it
 
 function load() {
@@ -499,12 +503,12 @@ function save() {
   try { sessionStorage.setItem(KEY, JSON.stringify({ a, cur })); } catch (e) {}
 }
 function forget() {          // answers only; the screen stays where it is
-  a = {}; pdfBlob = null;
+  a = {}; stale();
   try { sessionStorage.removeItem(KEY); } catch (e) {}
 }
 function wipe() { forget(); cur = 0; }
 // Any change to an answer makes an already-built PDF wrong.
-function changed() { pdfBlob = null; save(); fill(); updateNext(); }
+function changed() { stale(); save(); fill(); updateNext(); }
 
 // ── Conditions ───────────────────────────────────────────────────────────
 function test(cond) {
@@ -537,10 +541,10 @@ document.addEventListener('input', e => {
   const el = e.target;
   if (!el.name || el.name.startsWith('cf-') || !el.closest('.rw-step')) return;
   a[el.name] = el.type === 'checkbox' ? el.checked : el.value;
-  pdfBlob = null; save(); updateNext();
+  stale(); save(); updateNext();
 });
 document.addEventListener('change', e => {
-  if (e.target.type === 'checkbox' && e.target.name) { a[e.target.name] = e.target.checked; pdfBlob = null; save(); }
+  if (e.target.type === 'checkbox' && e.target.name) { a[e.target.name] = e.target.checked; stale(); save(); }
 });
 
 document.addEventListener('click', e => {
@@ -605,7 +609,7 @@ function updateNext() {
   nextBtn.textContent = labels[id] !== undefined ? labels[id] : 'Next';
   foot.hidden = id === 'end' || (s.dataset.auto !== undefined && !complete(s));
   nextBtn.disabled = !complete(s);
-  backBtn.disabled = cur === 0;
+  backBtn.disabled = cur === 0 || finished;
   const vis = steps.filter(visible), i = vis.indexOf(s);
   bar.style.width = Math.round((i / (vis.length - 1)) * 100) + '%';
 }
@@ -618,13 +622,14 @@ function show(i, dir, push = true) {
   stage.scrollTop = 0;
   if (s.dataset.id === 'review') renderReview();
   if (s.dataset.id === 'ready') makePdf();
-  if (s.dataset.id === 'end') forget();
+  if (s.dataset.id === 'end') { forget(); finished = true; }
   fill(); updateNext(); save();
   if (push) history.pushState({ i: cur, d: ((history.state && history.state.d) || 0) + 1 }, '');
   const f = s.querySelector('input:not([type=checkbox]),textarea');
   if (f && !f.value && window.matchMedia('(hover: hover)').matches) f.focus();
 }
 function go(dir) {
+  if (dir < 0 && finished) return;
   if (dir > 0 && !complete(steps[cur])) return;
   if (dir > 0 && ret !== null) { const r = ret; ret = null; show(r, 1); return; }
   let i = cur + dir;
@@ -642,6 +647,8 @@ function go(dir) {
 nextBtn.addEventListener('click', () => go(1));
 backBtn.addEventListener('click', () => go(-1));
 window.addEventListener('popstate', e => {
+  // History from before the end leads into answers that no longer exist.
+  if (finished) { wipe(); location.replace(location.pathname); return; }
   const i = e.state && typeof e.state.i === 'number' ? e.state.i : 0;
   show(i, -1, false);
 });
@@ -728,11 +735,16 @@ function fields() {
   };
 }
 
-async function makePdf() {
+function makePdf() {
+  if (pdfBlob) return Promise.resolve();
+  if (!building) building = buildPdf().finally(() => { building = null; });
+  return building;
+}
+async function buildPdf() {
   const err = document.getElementById('rw-make-err');
   const dl = document.getElementById('rw-dl');
   err.hidden = true;
-  if (pdfBlob) return;
+  const myRev = rev;
   dl.textContent = 'Preparing…'; dl.removeAttribute('href');
   try {
     const base = new URL('js/vendor/pdfjs-4.10.38/', document.baseURI).href;
@@ -753,6 +765,8 @@ async function makePdf() {
       }
     }
     const out = await doc.saveDocument();
+    // Answers changed while this was building: these bytes are already wrong.
+    if (myRev !== rev) return steps[cur].dataset.id === 'ready' ? buildPdf() : undefined;
     pdfBlob = new Blob([out], { type: 'application/pdf' });
     if (pdfUrl) URL.revokeObjectURL(pdfUrl);
     pdfUrl = URL.createObjectURL(pdfBlob);
