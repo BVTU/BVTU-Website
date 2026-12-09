@@ -147,7 +147,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
     <button type="button" id="rw-back" aria-label="Back" disabled>&#8592;</button>
     <div class="rw-bar" aria-hidden="true"><i id="rw-bar"></i></div>
     <button type="button" class="rw-later-open" id="rw-later-open" hidden>Finish later</button>
-    <a href="health-safety-report.php" aria-label="Close">&#215;</a>
+    <a href="health-safety-report.php" aria-label="Close" id="rw-close">&#215;</a>
   </header>
 
   <main class="rw-stage" id="rw-stage">
@@ -580,16 +580,25 @@ let resumeAt = 0;                 // a saved walkthrough to offer on the start s
 function load() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  // Before Dec 2026 answers lived only in this tab's sessionStorage, as
+  // {a, cur}. A walkthrough begun then is carried over, once, as this tab's own.
+  let old = null;
+  try { old = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY); } catch (e) {}
+  if (!s && old && old.a) { s = { a: old.a, cur: old.cur || 0, t: Date.now() }; try { sessionStorage.setItem(LIVE, '1'); } catch (e) {} }
   if (!s || !s.a || !s.t || Date.now() - s.t > KEEP_DAYS * 864e5) {
     try { localStorage.removeItem(KEY); } catch (e) {}
     return;
   }
   a = s.a;
+  // Only a reload (or a tab the browser restores) carries straight on, and only
+  // in the tab that was mid-walkthrough. Any fresh visit, even in that same
+  // tab after Close, asks first: on a shared device, the next person must not
+  // land in someone's answers.
   let live = false;
   try { live = sessionStorage.getItem(LIVE) === '1'; } catch (e) {}
-  // A reload in the same tab carries on. Coming back later asks first: on a
-  // shared device, the next person should not land in someone's answers.
-  if (live) cur = s.cur || 0;
+  const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || null;
+  const reload = nav ? nav.type === 'reload' : false;
+  if (live && reload) cur = s.cur || 0;
   else if ((s.cur || 0) > 0) { resumeAt = s.cur; cur = 0; }
 }
 function save() {
@@ -1126,6 +1135,8 @@ function openLater() {
 }
 function closeLater() { later.hidden = true; if (laterFrom && laterFrom.focus) laterFrom.focus(); }
 document.getElementById('rw-later-open').addEventListener('click', openLater);
+// Leaving on purpose: the next visit to this tab asks before showing anything.
+document.getElementById('rw-close').addEventListener('click', () => { try { sessionStorage.removeItem(LIVE); } catch (e) {} });
 document.getElementById('rw-later-close').addEventListener('click', closeLater);
 later.addEventListener('click', e => { if (e.target === later) closeLater(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !later.hidden) closeLater(); });
