@@ -97,6 +97,8 @@ function bvtuNavSections(): array {
                      'desc'  => 'When your class is over size — work out what you are owed'],
                     ['label' => 'Health &amp; Safety', 'url' => 'health-safety.php',
                      'desc'  => 'Committees, reporting, and your right to refuse unsafe work'],
+                    ['label' => 'Report an injury or incident', 'url' => 'health-safety-report.php',
+                     'desc'  => 'Violence, threats or near misses — Form 6A and WorkSafeBC'],
                 ]],
                 ['label' => 'Leave', 'items' => [
                     ['label' => 'Booking time off', 'url' => 'atrieve.php',

@@ -30,6 +30,9 @@ $member   = $loggedIn ? getMember() : null;
     <p>Your local union representing teachers in Houston, Telkwa, and Smithers — SD54, Local of the BCTF.</p>
     <div style="display:flex;gap:.85rem;justify-content:center;flex-wrap:wrap;">
       <a href="members.php" class="btn btn-primary">Member Resources</a>
+      <?php // Second button because someone just hurt or threatened at work
+            // should not have to know it lives under Contract & Benefits. ?>
+      <a href="health-safety-report.php" class="btn btn-outline-white">Report an injury or incident</a>
 
     </div>
   </section>

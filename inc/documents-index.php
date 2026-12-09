@@ -21,6 +21,7 @@ function docIndexTopics(): array {
         'agreements' => 'Agreements, LOUs &amp; settlements',
         'pay'        => 'Pay, benefits &amp; claim forms',
         'leave'      => 'Leave',
+        'safety'     => 'Health &amp; safety',
         'calendars'  => 'School calendars',
         'ttoc'       => 'TTOCs',
         'union'     => 'Union governance &amp; elections',
@@ -151,6 +152,11 @@ function docIndexRecords(): array {
          'title' => 'Deferred Salary Leave Plan — agreement (Schedule B)', 'topic' => 'leave',
          'type' => 'Form', 'date' => '', 'guide' => 'deferred-salary.php'],
 
+        // ── Health & safety ──────────────────────────────────────────────────
+        ['file' => 'documents/health-safety/worksafe-reporting-guide.pdf',
+         'title' => 'Violence, Threats, Injuries & Near Misses — Reporting Poster', 'topic' => 'safety',
+         'type' => 'Poster', 'date' => 'December 2026', 'guide' => 'health-safety-report.php'],
+
         // ── School calendars ─────────────────────────────────────────────────
         ['file' => 'documents/calendars/SD54-School-Calendar-2026-2027.pdf',
          'title' => 'SD54 School Calendar 2026–27', 'topic' => 'calendars',
@@ -183,6 +189,7 @@ function docIndexGuideLabel(string $page): string {
         'calendars.php'            => 'School Calendars',
         'about.php'                => 'About the BVTU',
         'trustee-candidates.php'   => 'Candidate responses',
+        'health-safety-report.php' => 'Report an injury or incident',
     ];
     return $names[$page] ?? $page;
 }

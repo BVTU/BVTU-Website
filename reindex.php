@@ -253,6 +253,7 @@ function reindexDocTitle(string $filename): string {
         'ttoc-experience-credit.pdf'                    => 'TTOC Experience Credit',
         'ttoc-handbook-2025-2026.pdf'                   => 'TTOC Handbook 2025–2026',
         'ttoc-school-contacts-2025-2026.pdf'            => 'SD54 School Contacts 2025–2026',
+        'worksafe-reporting-guide.pdf'                  => 'Form 6A and WorkSafeBC Reporting Poster',
     ];
     if (isset($named[$filename])) return $named[$filename];
 
@@ -591,6 +592,22 @@ $records = [
         'content'     => 'health safety workplace committee WorkSafe BC violence incident report right to refuse unsafe work occupational',
         'url'         => $baseUrl . '/health-safety.php',
         'priority'    => 7,
+        'members_only'=> false,
+    ],
+    [
+        'objectID'    => 'page_health-safety-report',
+        'type'        => 'page',
+        'title'       => 'Report an Injury or Incident',
+        // Members arrive here just after something has happened, searching
+        // with the words they have: the form number, "WorkSafe", "hurt",
+        // "assaulted", "kicked". Hence the long list.
+        'description' => 'Violence, threats, injuries and near misses at work: how to complete a WorkSafeBC Form 6A, report a claim to WorkSafeBC, and get support.',
+        'content'     => 'form 6a 6a form WorkSafeBC WorkSafe BC report injury incident report violence '
+                       . 'threat threatened assault assaulted hit kicked bitten hurt at work near miss '
+                       . 'witness Teleclaim claim psychological injury mental health claim refuse unsafe work '
+                       . 'safety plan behaviour plan debrief',
+        'url'         => $baseUrl . '/health-safety-report.php',
+        'priority'    => 9,
         'members_only'=> false,
     ],
     [
