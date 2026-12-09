@@ -606,16 +606,22 @@ function load() {
   // next person must not land in, or quietly carry on with, someone's answers.
   if (s && hasAnswers(s.a)) { a = s.a; resumeAt = Math.max(1, s.cur || 0); offerResume = true; cur = 0; }
 }
+// One saved walkthrough per device: the last one touched. Each report has its
+// own id (a.rid), so clearing one never removes another's saved copy.
+let gen = 0;                      // bumped whenever the answers are cleared
 function save() {
   if (steps[cur] && steps[cur].dataset.id === 'end') return;   // finished: nothing to come back to
   if (offerResume) return;                                    // not chosen yet: leave the saved copy alone
+  if (hasAnswers(a) && !a.rid) a.rid = hex(crypto.getRandomValues(new Uint8Array(8)));
   const copy = JSON.stringify({ a, cur, t: Date.now() });
   ['localStorage', 'sessionStorage'].forEach(name => { try { const st = store(name); if (st) st.setItem(KEY, copy); } catch (e) {} });
 }
 function forget() {          // answers only; the screen stays where it is
   if (a.draftId) dropDraft(a.draftId);
-  a = {}; stale(); resumeAt = 0; offerResume = false;
-  dropCopy('localStorage'); dropCopy('sessionStorage');
+  const mine = readJson('localStorage');
+  if (!mine || !mine.a || !mine.a.rid || mine.a.rid === a.rid) dropCopy('localStorage');
+  dropCopy('sessionStorage');
+  a = {}; stale(); resumeAt = 0; offerResume = false; gen++;
   // Nothing of the report stays in the page either: the PDF, its link, the
   // review list, and every field and choice on the page.
   if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
@@ -1098,7 +1104,7 @@ document.getElementById('rw-send').addEventListener('click', () => sendPdf('me')
 document.getElementById('rw-psend-btn').addEventListener('click', () => sendPdf('principal'));
 
 // ── Finish later ─────────────────────────────────────────────────────────
-const hex = u => Array.from(u, x => x.toString(16).padStart(2, '0')).join('');
+function hex(u) { return Array.from(u, x => x.toString(16).padStart(2, '0')).join(''); }
 const unhex = h => new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
 const b64 = buf => { let s = ''; new Uint8Array(buf).forEach(x => { s += String.fromCharCode(x); }); return btoa(s); };
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -1149,6 +1155,7 @@ document.getElementById('rw-later-send').addEventListener('click', async () => {
   ok.hidden = true; bad.hidden = true;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { bad.textContent = 'Check your email address.'; bad.hidden = false; return; }
   btn.disabled = true; btn.textContent = 'Sending…';
+  const sentGen = gen;
   try {
     const sealed = await sealDraft();
     const fd = new FormData();
@@ -1159,7 +1166,11 @@ document.getElementById('rw-later-send').addEventListener('click', async () => {
     if (ts) fd.append('cf-turnstile-response', ts.value);
     const r = await fetch('report-draft.php', { method: 'POST', body: fd, credentials: 'same-origin' });
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.ok) {
+    if (r.ok && j.ok && gen !== sentGen) {
+      // Finished or started over while this was sending: the draft has no
+      // report to belong to any more, so it goes too.
+      dropDraft(j.id);
+    } else if (r.ok && j.ok) {
       a.draftId = j.id; save();
       ok.textContent = 'Sent. The link works for 14 days.'; ok.hidden = false;
     } else { bad.textContent = j.error || 'It could not be sent. Your answers are still on this device.'; bad.hidden = false; }
