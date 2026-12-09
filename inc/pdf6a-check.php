@@ -13,7 +13,10 @@ declare(strict_types=1);
  *   2. new versions of the form's own field objects (same ids, same positions
  *      on the page, form-field keys only), then
  *   3. new appearance streams those fields point to, then
- *   4. one cross-reference stream that chains to the original, names the same
+ *   4. optionally, the member's signature: one ink mark (strokes only) inside
+ *      the form's "Worker's signature" box, its appearance stream, and that
+ *      page with the mark added to its list and nothing else changed, then
+ *   5. one cross-reference stream that chains to the original, names the same
  *      catalog, and lists exactly the objects in the update at their real
  *      offsets.
  *
@@ -190,8 +193,9 @@ function pdf6aOriginal(string $form): array {
             'root' => $ref('Root'), 'info' => $ref('Info'), 'encrypt' => $ref('Encrypt')];
 }
 
-/** True only for the 6A with field values appended, as pdf.js writes it. */
-function pdf6aIsFilledForm(string $pdf, string $formPath): bool {
+/** True only for the 6A with field values appended, as pdf.js writes it. $signed: whether it carries the signature. */
+function pdf6aIsFilledForm(string $pdf, string $formPath, ?bool &$signed = null): bool {
+    $signed = false;
     try {
         $form = @file_get_contents($formPath);
         $fields = pdf6aFields($formPath);
@@ -267,11 +271,14 @@ function pdf6aIsFilledForm(string $pdf, string $formPath): bool {
         foreach (array_keys($objs) as $n) if ($n !== $xnum && !isset($listed[$n])) return false;
         if ((int)($xd['Size'][1] ?? 0) <= max(array_keys($objs))) return false;
 
-        // New objects: appearance streams only, referenced only from /AP.
+        // New objects: appearance streams only, referenced only from /AP; and
+        // at most one signature mark, checked below.
         $appearance = [];
+        $inks = [];
         foreach ($objs as $n => $o) {
             if ($n === $xnum || $n < $size) continue;
             $d = $o['dict'];
+            if ($o['stream'] === null && pdf6aName($d['Subtype'] ?? null) === 'Ink') { $inks[$n] = $d; continue; }
             if ($o['stream'] === null || pdf6aName($d['Subtype'] ?? null) !== 'Form') return false;
             foreach ($d as $k => $v) {
                 if (!in_array($k, ['Type', 'Subtype', 'FormType', 'BBox', 'Matrix', 'Resources', 'Length', 'Filter'], true)) return false;
@@ -286,12 +293,34 @@ function pdf6aIsFilledForm(string $pdf, string $formPath): bool {
             $appearance[$n] = true;
         }
 
+        // The signature: one ink mark, strokes only, inside the signature box.
+        $sig = $fields['signature'] ?? null;
+        if (count($inks) > 1 || ($inks && !$sig)) return false;
+        $inkNum = null;
+        foreach ($inks as $n => $d) {
+            if (!pdf6aSignatureOk($d, $sig, $appearance)) return false;
+            $inkNum = $n;
+        }
+
         // Updated originals: the form's own fields only, same place on the page.
         $allowed = ['Type', 'Subtype', 'Rect', 'F', 'P', 'Parent', 'Kids', 'T', 'TU', 'TM', 'FT', 'Ff',
                     'V', 'DV', 'DA', 'Q', 'MaxLen', 'Opt', 'AP', 'AS', 'MK', 'M', 'AA', 'BS', 'Border', 'H', 'NM', 'StructParent'];
         foreach ($objs as $n => $o) {
             if ($n === $xnum || $n >= $size) continue;
             $d = $o['dict'];
+            // The signature's page: its mark added last to its list, nothing else.
+            if ($sig && $n === (int)$sig['page']) {
+                if ($inkNum === null || $o['stream'] !== null) return false;
+                $annots = $d['Annots'] ?? null;
+                if (!$annots || $annots[0] !== 'array') return false;
+                $got = [];
+                foreach ($annots[1] as $v) { if ($v[0] !== 'ref') return false; $got[] = $v[1]; }
+                if ($got !== array_merge($sig['annots'], [$inkNum])) return false;
+                unset($d['Annots']);
+                if (pdf6aCanon(['dict', $d]) !== $sig['pageCanon']) return false;
+                $inkNum = -1;                           // placed
+                continue;
+            }
             $isWidget = isset($fields['widgets'][(string)$n]);
             if (!$isWidget && !in_array($n, $fields['parents'], true)) return false;
             foreach ($d as $k => $v) if (!in_array($k, $allowed, true)) return false;
@@ -329,8 +358,66 @@ function pdf6aIsFilledForm(string $pdf, string $formPath): bool {
                 }
             }
         }
+        // A mark not placed on its page is not a signature.
+        if ($inkNum !== null && $inkNum !== -1) return false;
+        $signed = $inkNum === -1;
         return true;
     } catch (Throwable $e) {
         return false;
     }
+}
+
+/**
+ * One ink annotation as pdf.js writes a drawn signature: plain keys, black
+ * strokes inside the signature box, its look a new appearance stream.
+ */
+function pdf6aSignatureOk(array $d, array $sig, array $appearance): bool {
+    foreach ($d as $k => $v) {
+        if (!in_array($k, ['Type', 'Subtype', 'CreationDate', 'M', 'Rect', 'InkList', 'F', 'Rotate', 'BS', 'C', 'CA', 'AP'], true)) return false;
+    }
+    if (pdf6aName($d['Type'] ?? null) !== 'Annot') return false;
+    $num = function ($v) { return $v && $v[0] === 'num' ? (float)$v[1] : null; };
+    if ($num($d['F'] ?? null) !== 4.0) return false;                 // print, nothing else
+    if (isset($d['Rotate']) && $num($d['Rotate']) !== 0.0) return false;
+    if (isset($d['CA']) && $num($d['CA']) !== 1.0) return false;
+    foreach (['CreationDate', 'M'] as $k) if (isset($d[$k]) && $d[$k][0] !== 'str') return false;
+    [$x0, $y0, $x1, $y1] = $sig['rect'];
+    $in = function ($x, $y) use ($x0, $y0, $x1, $y1) {
+        return $x !== null && $y !== null && $x >= $x0 - 0.05 && $x <= $x1 + 0.05 && $y >= $y0 - 0.05 && $y <= $y1 + 0.05;
+    };
+    $rect = $d['Rect'] ?? null;
+    if (!$rect || $rect[0] !== 'array' || count($rect[1]) !== 4) return false;
+    $r = array_map($num, $rect[1]);
+    if (!$in($r[0], $r[1]) || !$in($r[2], $r[3])) return false;
+    // Strokes: lists of points, all inside the box, a sensible number of them.
+    $ink = $d['InkList'] ?? null;
+    if (!$ink || $ink[0] !== 'array' || !$ink[1] || count($ink[1]) > 200) return false;
+    $total = 0;
+    foreach ($ink[1] as $stroke) {
+        if ($stroke[0] !== 'array' || !$stroke[1] || count($stroke[1]) % 2) return false;
+        $total += count($stroke[1]);
+        for ($i = 0; $i < count($stroke[1]); $i += 2) {
+            if (!$in($num($stroke[1][$i]), $num($stroke[1][$i + 1]))) return false;
+        }
+    }
+    if ($total > 8000) return false;
+    // Black, a pen's width.
+    if (isset($d['C'])) {
+        if ($d['C'][0] !== 'array' || count($d['C'][1]) !== 3) return false;
+        foreach ($d['C'][1] as $v) if ($num($v) !== 0.0) return false;
+    }
+    if (isset($d['BS'])) {
+        if ($d['BS'][0] !== 'dict') return false;
+        foreach ($d['BS'][1] as $k => $v) {
+            $w = $num($v);
+            if ($k !== 'W' || $w === null || $w < 0.2 || $w > 6) return false;
+        }
+    }
+    // Its look: one new appearance stream, and no other reference anywhere.
+    $ap = $d['AP'] ?? null;
+    if (!$ap || $ap[0] !== 'dict' || array_keys($ap[1]) !== ['N']) return false;
+    $n = $ap[1]['N'];
+    if ($n[0] !== 'ref' || !isset($appearance[$n[1]])) return false;
+    $refs = pdf6aRefs(['dict', $d]);
+    return $refs === [$n[1]];
 }
