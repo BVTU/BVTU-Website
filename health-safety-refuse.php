@@ -13,7 +13,7 @@
 require_once __DIR__ . '/members/auth.php';
 $loggedIn = isLoggedIn();
 $member   = $loggedIn ? getMember() : null;
-$pdf = 'documents/health-safety/refusal-of-unsafe-work-flowchart.pdf';
+$pdf = 'documents/refusal-of-unsafe-work-flowchart.pdf';
 ?>
 <!DOCTYPE html>
 <html lang="en">

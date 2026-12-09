@@ -164,14 +164,14 @@ $reportWs = 'https://www.worksafebc.com/en/claims/report-workplace-injury-illnes
       </div>
 
       <div class="rpt-poster">
-        <a href="documents/health-safety/worksafe-reporting-guide.pdf" target="_blank" rel="noopener">
+        <a href="documents/worksafe-reporting-guide.pdf" target="_blank" rel="noopener">
           <img src="images/worksafe-reporting-guide.jpg" width="1600" height="926" loading="lazy"
                alt="Poster: Did you experience violence, a threat, injury or near miss? Steps for Form 6A and WorkSafeBC reporting.">
         </a>
         <div>
           <h2>Print the poster</h2>
           <p>The same steps on one page, for the staff room. BVTU and CUPE Local 2145.</p>
-          <a class="btn btn-primary" href="documents/health-safety/worksafe-reporting-guide.pdf" target="_blank" rel="noopener">Download PDF<span class="sr-only"> (opens in a new tab)</span></a>
+          <a class="btn btn-primary" href="documents/worksafe-reporting-guide.pdf" target="_blank" rel="noopener">Download PDF<span class="sr-only"> (opens in a new tab)</span></a>
           <p class="rpt-muted" style="margin-top:.5rem">19 × 11 in landscape</p>
         </div>
       </div>

@@ -153,10 +153,10 @@ function docIndexRecords(): array {
          'type' => 'Form', 'date' => '', 'guide' => 'deferred-salary.php'],
 
         // ── Health & safety ──────────────────────────────────────────────────
-        ['file' => 'documents/health-safety/worksafe-reporting-guide.pdf',
+        ['file' => 'documents/worksafe-reporting-guide.pdf',
          'title' => 'Violence, Threats, Injuries & Near Misses — Reporting Poster', 'topic' => 'safety',
          'type' => 'Poster', 'date' => 'December 2026', 'guide' => 'health-safety-report.php'],
-        ['file' => 'documents/health-safety/refusal-of-unsafe-work-flowchart.pdf',
+        ['file' => 'documents/refusal-of-unsafe-work-flowchart.pdf',
          'title' => 'Refusal of Unsafe Work — flowchart', 'topic' => 'safety',
          'type' => 'Handout', 'date' => 'BCTF Health and Safety Handbook 2023', 'guide' => 'health-safety-refuse.php'],
 
