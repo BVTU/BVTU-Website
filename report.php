@@ -570,7 +570,14 @@ document.addEventListener('click', e => {
       if (!a.super || a.super === prev) a.super = who;
       a.autowho = who;
       if (!a.toldrole) a.toldrole = 'Supervisor';
-    } else { a.schoolname = ''; }
+    } else if (a.schoolname) {
+      // Leaving a listed school: drop everything it filled in, keep what the member typed.
+      const prev = a.autowho || '';
+      a.schoolname = ''; a.location = ''; a.econtact = ''; a.ephone = '';
+      if (a.toldname === prev) a.toldname = '';
+      if (a.super === prev) a.super = '';
+      a.autowho = '';
+    }
     changed();
     if (s && ret === null) setTimeout(() => go(1), 160);
     else document.getElementById('rw-school-more').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -789,6 +796,8 @@ document.getElementById('rw-send').addEventListener('click', async () => {
     bad.textContent = 'It could not be sent. Save the PDF instead.'; bad.hidden = false;
   }
   btn.disabled = false; btn.textContent = 'Email me a copy';
+  // Turnstile tokens are single-use: get a fresh one for the next try.
+  if (window.turnstile) { try { window.turnstile.reset(); } catch (e) {} }
 });
 
 // ── Go ───────────────────────────────────────────────────────────────────
