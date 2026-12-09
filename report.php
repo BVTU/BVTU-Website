@@ -402,6 +402,10 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       <h1>Your Form 6A is ready</h1>
       <p>Print it, sign it, and give it to your principal.</p>
       <p class="rw-err" id="rw-make-err" hidden></p>
+      <div class="rw-note" id="rw-over" hidden>
+        <span id="rw-over-n"></span>
+        <button type="button" class="rw-big line" data-edit="how" data-back="review">Shorten it</button>
+      </div>
       <a class="rw-big solid" id="rw-dl" href="#" download>Save the PDF</a>
       <button type="button" class="rw-big line" id="rw-share" hidden>Share or print</button>
 
@@ -591,7 +595,10 @@ document.addEventListener('click', e => {
     return;
   }
   const edit = e.target.closest('[data-edit]');
-  if (edit) { ret = cur; show(steps.findIndex(s => s.dataset.id === edit.dataset.edit), 1); return; }
+  if (edit) {
+    ret = edit.dataset.back ? steps.findIndex(s => s.dataset.id === edit.dataset.back) : cur;
+    show(steps.findIndex(s => s.dataset.id === edit.dataset.edit), 1); return;
+  }
 });
 
 // ── Navigation ───────────────────────────────────────────────────────────
@@ -707,10 +714,60 @@ function today() {
  * group is the export value to tick. Several of WorkSafeBC's names are bare
  * numbers; what each is was confirmed by filling every field with its name
  * and looking at the printed form. Re-check this list if the form changes. */
+/* The 6A's text boxes are fixed: Helvetica 10 pt, and pdf.js neither shrinks
+ * the font nor adds pages (the form forbids changes beyond filling it). Text
+ * past the bottom of a box is clipped when printed. So each long answer is
+ * wrapped here the way pdf.js will wrap it — 1.35 line height, 2 pt padding,
+ * widths measured on a canvas with a margin for font differences — and what
+ * does not fit flows into Additional information, labelled. Box sizes are
+ * from R26/07: width, and lines that fit in the height. */
+const BOX = { how: [551, 4], injury: [555, 3], extra: [552, 8], prior: [349, 3] };
+let measureCtx = null;
+function textWidth(t) {
+  if (!measureCtx) { measureCtx = document.createElement('canvas').getContext('2d'); measureCtx.font = '10px Helvetica, Arial, sans-serif'; }
+  return measureCtx.measureText(t).width;
+}
+function fitBox(text, width, maxLines, reserve = 0) {
+  text = (text || '').trim();
+  const w = (width - 4) * 0.94, max = maxLines - reserve, sp = textWidth(' ');
+  let line = 0, cur = 0, end = 0, prevEnd = 0, m;
+  const re = /\S+/g;
+  while ((m = re.exec(text))) {
+    const breaks = (text.slice(prevEnd, m.index).match(/\n/g) || []).length;
+    if (breaks && end) { line += breaks; cur = 0; }
+    const ww = textWidth(m[0]);
+    if (cur && cur + sp + ww > w) { line++; cur = 0; }
+    const extra = cur === 0 ? Math.max(0, Math.ceil(ww / w) - 1) : 0;
+    if (line + extra >= max) return { fit: text.slice(0, end).trim(), rest: text.slice(end).trim() };
+    line += extra;
+    cur = cur ? cur + sp + ww : ww - extra * w;
+    end = prevEnd = m.index + m[0].length;
+  }
+  return { fit: text, rest: '' };
+}
+function fitOrFlow(text, box, note) {
+  const all = fitBox(text, box[0], box[1]);
+  if (!all.rest) return all;
+  const part = fitBox(text, box[0], box[1], 1);
+  return { fit: part.fit + '\n' + note, rest: part.rest };
+}
+/** The three narrative boxes, with overflow carried into Additional information. */
+function narrative() {
+  const how = fitOrFlow(a.how, BOX.how, '(continued in Additional information)');
+  const inj = fitOrFlow(a.injury, BOX.injury, '(continued in Additional information)');
+  const more = [how.rest && 'What happened, continued: ' + how.rest,
+                inj.rest && 'How it affected me, continued: ' + inj.rest,
+                a.extra].filter(Boolean).join('\n');
+  const ext = fitOrFlow(more, BOX.extra, '(continued on attached page)');
+  return { how: how.fit, injury: inj.fit, extra: ext.fit, over: ext.rest.length };
+}
+
 function fields() {
   const [it, iap] = ampm(a.itime), [tt, tap] = ampm(a.ttime);
   const place = [a.spot, a.location].filter(Boolean).join(', ');
+  const nar = narrative();
   return {
+    over: nar.over,
     text: {
       'First name': a.first, 'Workers last name': a.last, 'Middle initial': a.mi,
       'Occupation': a.job, 'DOB yyyymmdd': a.dob, 'Address line 1': a.addr,
@@ -720,9 +777,9 @@ function fields() {
       '1 Date': a.idate, '1 Time': it,
       '3 Date': a.tdate, '4 Time': tt, '4': a.toldname,
       '6': a.firstaid === 'Yes' ? a.fadate : '', '7 Name of first aid attendant': a.firstaid === 'Yes' ? a.faname : '',
-      'If yes please explain': a.prior === 'Yes' ? a.priorwhy : '',
-      '14': a.super, '15': a.how, '16': a.injury, '18': place,
-      'Additional information': a.extra, '22': today(),
+      'If yes please explain': a.prior === 'Yes' ? fitBox(a.priorwhy, BOX.prior[0], BOX.prior[1]).fit : '',
+      '14': a.super, '15': nar.how, '16': nar.injury, '18': place,
+      'Additional information': nar.extra, '22': today(),
     },
     group: {
       '1 am pm': iap, '3 am pm': tap,
@@ -754,6 +811,10 @@ async function buildPdf() {
     const doc = await pdfjs.getDocument({ data: bytes, isEvalSupported: false }).promise;
     const objs = await doc.getFieldObjects();
     const f = fields();
+    const over = document.getElementById('rw-over');
+    over.hidden = !f.over;
+    if (f.over) document.getElementById('rw-over-n').textContent =
+      'Too long for the form by about ' + f.over + ' characters. Shorten it, or attach a page when you print.';
     for (const [name, list] of Object.entries(objs)) {
       for (const o of list) {
         if (!o.id || o.page < 0) continue;
