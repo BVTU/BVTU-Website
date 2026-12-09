@@ -820,7 +820,8 @@ function updateNext() {
     const have = a.sentto || [], list = document.getElementById('rw-copies-list');
     // The principal's always: it comes from the member, by forwarding their copy or by hand.
     const left = [['me', 'Keep one for yourself'],
-                  ['principal', have.includes('me') ? 'Forward your email to your principal, or print it and hand it in' : 'Give one to your principal'],
+                  ['principal', !signed() ? 'Print it, sign it, and give it to your principal'
+                    : have.includes('me') ? 'Forward your email to your principal, or print it and hand it in' : 'Give one to your principal'],
                   ['president', 'Send one to your local president']]
       .filter(([k]) => k === 'principal' || !have.includes(k));
     list.textContent = '';
