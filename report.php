@@ -607,13 +607,19 @@ function load() {
   const legacy = !!tab && tab.t === undefined && reload;
   if (tab && !fresh(tab) && !legacy) { dropCopy('sessionStorage'); tab = null; }
   // A reload carries straight on, with this tab's own answers.
-  if (reload && tab && hasAnswers(tab.a)) { a = tab.a; cur = tab.cur || 0; return; }
+  if (reload && tab && hasAnswers(tab.a)) { a = tab.a; cur = tab.cur || 0; keepDevice = !!tab.kd; return; }
   let s = readJson('localStorage');
   if (s && !fresh(s)) { dropCopy('localStorage'); s = null; }
   if (!s && tab && hasAnswers(tab.a)) s = tab;
   // Anything else asks first, wherever they stopped: on a shared device, the
   // next person must not land in, or quietly carry on with, someone's answers.
-  if (s && hasAnswers(s.a)) { a = s.a; resumeAt = Math.max(1, s.cur || 0); offerResume = true; cur = 0; }
+  if (s && hasAnswers(s.a)) {
+    a = s.a; resumeAt = Math.max(1, s.cur || 0); offerResume = true; cur = 0;
+    // Until they choose, the answers live only in the device copy: a reload
+    // must ask again, not take the tab copy's shortcut above.
+    if (s === tab) { try { const st = store('localStorage'); if (st) st.setItem(KEY, JSON.stringify({ a: s.a, cur: s.cur || 0, t: s.t || Date.now() })); } catch (e) {} }
+    dropCopy('sessionStorage');
+  }
 }
 // One saved walkthrough per device: the last one touched. Each report has its
 // own id (a.rid), so clearing one never removes another's saved copy.
@@ -623,8 +629,10 @@ function save() {
   if (steps[cur] && steps[cur].dataset.id === 'end') return;   // finished: nothing to come back to
   if (offerResume) return;                                    // not chosen yet: leave the saved copy alone
   if (hasAnswers(a) && !a.rid) a.rid = hex(crypto.getRandomValues(new Uint8Array(8)));
-  const copy = JSON.stringify({ a, cur, t: Date.now() });
-  (keepDevice ? ['sessionStorage'] : ['localStorage', 'sessionStorage']).forEach(name => { try { const st = store(name); if (st) st.setItem(KEY, copy); } catch (e) {} });
+  const t = Date.now();
+  // The tab copy remembers keepDevice, so a reload goes on protecting the other report.
+  const copies = { localStorage: JSON.stringify({ a, cur, t }), sessionStorage: JSON.stringify({ a, cur, t, kd: keepDevice }) };
+  (keepDevice ? ['sessionStorage'] : ['localStorage', 'sessionStorage']).forEach(name => { try { const st = store(name); if (st) st.setItem(KEY, copies[name]); } catch (e) {} });
 }
 // keepDraft: the answers being cleared may be someone else's, left on a shared
 // device; their emailed link must go on working.

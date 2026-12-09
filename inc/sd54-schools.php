@@ -27,7 +27,7 @@ function sd54Schools(): array {
         ['name' => 'Muheim Memorial Elementary', 'town' => 'Smithers',
          'address' => '3659 3rd Avenue, Smithers, BC V0J 2N0',
          'contact' => 'Liliana Pesce, Principal', 'phone' => '250-847-2688', 
-         'admins' => []],
+         'admins' => [['name' => 'Liliana Pesce', 'email' => 'liliana.pesce@sd54.bc.ca']]],
         ['name' => 'Walnut Park Elementary', 'town' => 'Smithers',
          'address' => '4092 Mountainview Drive, Smithers, BC V0J 2N0',
          'contact' => 'Jaksun Grice, Principal', 'phone' => '250-847-4464', 
