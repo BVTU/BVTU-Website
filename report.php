@@ -575,44 +575,39 @@ function stale() { rev++; pdfBlob = null; }
 let ret = null;  // the review step, when editing from it
 
 const KEEP_DAYS = 7;              // on the device; drafts on the server last 14 (inc/report-drafts.php)
-const LIVE = 'bvtu-report-live';  // sessionStorage: this tab is mid-walkthrough, so a reload goes straight back
-let resumeAt = 0;                 // a saved walkthrough to offer on the start screen
+// Two copies. localStorage: the device's, for coming back another day.
+// sessionStorage (same key): this tab's own, for a reload, so two tabs with
+// two reports never swap answers. Answers saved before Dec 2026 exist only as
+// the tab copy, which is why it is also the fallback below.
+let offerResume = false;          // saved answers to offer on the start screen
+let resumeAt = 0;                 // where they left off
+const hasAnswers = o => !!o && typeof o === 'object' && Object.keys(o).length > 0;
+function readJson(store) { try { return JSON.parse(store.getItem(KEY) || 'null'); } catch (e) { return null; } }
 function load() {
-  let s = null;
-  try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
-  // Before Dec 2026 answers lived only in this tab's sessionStorage, as
-  // {a, cur}. A walkthrough begun then is carried over, once, as this tab's own.
-  let old = null;
-  try { old = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY); } catch (e) {}
-  if (!s && old && old.a) { s = { a: old.a, cur: old.cur || 0, t: Date.now() }; try { sessionStorage.setItem(LIVE, '1'); } catch (e) {} }
-  if (!s || !s.a || !s.t || Date.now() - s.t > KEEP_DAYS * 864e5) {
-    try { localStorage.removeItem(KEY); } catch (e) {}
-    return;
-  }
-  a = s.a;
-  // Only a reload (or a tab the browser restores) carries straight on, and only
-  // in the tab that was mid-walkthrough. Any fresh visit, even in that same
-  // tab after Close, asks first: on a shared device, the next person must not
-  // land in someone's answers.
-  let live = false;
-  try { live = sessionStorage.getItem(LIVE) === '1'; } catch (e) {}
   const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || null;
-  const reload = nav ? nav.type === 'reload' : false;
-  if (live && reload) cur = s.cur || 0;
-  else if ((s.cur || 0) > 0) { resumeAt = s.cur; cur = 0; }
+  const reload = !!nav && nav.type === 'reload';
+  const tab = readJson(sessionStorage);
+  // A reload carries straight on, with this tab's own answers.
+  if (reload && tab && hasAnswers(tab.a)) { a = tab.a; cur = tab.cur || 0; return; }
+  let s = readJson(localStorage);
+  if (s && (!s.t || Date.now() - s.t > KEEP_DAYS * 864e5)) { try { localStorage.removeItem(KEY); } catch (e) {} s = null; }
+  if (!s && tab && hasAnswers(tab.a)) s = tab;
+  // Anything else asks first, wherever they stopped: on a shared device, the
+  // next person must not land in, or quietly carry on with, someone's answers.
+  if (s && hasAnswers(s.a)) { a = s.a; resumeAt = Math.max(1, s.cur || 0); offerResume = true; cur = 0; }
 }
 function save() {
   if (steps[cur] && steps[cur].dataset.id === 'end') return;   // finished: nothing to come back to
-  if (resumeAt) return;                                       // not chosen yet: leave the saved copy alone
+  if (offerResume) return;                                    // not chosen yet: leave the saved copy alone
   try {
     localStorage.setItem(KEY, JSON.stringify({ a, cur, t: Date.now() }));
-    sessionStorage.setItem(LIVE, '1');
+    sessionStorage.setItem(KEY, JSON.stringify({ a, cur }));
   } catch (e) {}
 }
 function forget() {          // answers only; the screen stays where it is
   if (a.draftId) dropDraft(a.draftId);
-  a = {}; stale(); resumeAt = 0;
-  try { localStorage.removeItem(KEY); sessionStorage.removeItem(LIVE); sessionStorage.removeItem(KEY); } catch (e) {}
+  a = {}; stale(); resumeAt = 0; offerResume = false;
+  try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); } catch (e) {}
   // Nothing of the report stays in the page either: the PDF, its link, the
   // review list, and every field and choice on the page.
   if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
@@ -779,14 +774,14 @@ function complete(s) {
 }
 function updateNext() {
   const s = steps[cur], id = s.dataset.id;
-  const labels = { start: resumeAt ? 'Start over' : 'Start', review: 'Make my 6A', end: '' };
+  const labels = { start: offerResume ? 'Start over' : 'Start', review: 'Make my 6A', end: '' };
   nextBtn.textContent = labels[id] !== undefined ? labels[id] : 'Next';
   foot.hidden = id === 'end' || (s.dataset.auto !== undefined && !complete(s));
   nextBtn.disabled = !complete(s);
   backBtn.disabled = cur === 0 || finished;
-  document.getElementById('rw-resume').hidden = !(id === 'start' && resumeAt);
+  document.getElementById('rw-resume').hidden = !(id === 'start' && offerResume);
   // Two choices on the start screen: picking up is the main one.
-  const offer = id === 'start' && !!resumeAt;
+  const offer = id === 'start' && offerResume;
   nextBtn.classList.toggle('line', offer); nextBtn.classList.toggle('solid', !offer);
   // Finish later: while there is something to finish, up to the form being made.
   const readyAt = steps.findIndex(x => x.dataset.id === 'ready');
@@ -820,7 +815,7 @@ function go(dir) {
   if (dir < 0 && finished) return;
   // On the start screen with a saved walkthrough on offer, the footer button
   // is "Start over".
-  if (dir > 0 && cur === 0 && resumeAt) { forget(); fill(); }
+  if (dir > 0 && cur === 0 && offerResume) { forget(); fill(); }
   if (dir > 0 && !complete(steps[cur])) return;
   if (dir > 0 && ret !== null) { const r = ret; ret = null; show(r, 1); return; }
   let i = cur + dir;
@@ -1136,7 +1131,7 @@ function openLater() {
 function closeLater() { later.hidden = true; if (laterFrom && laterFrom.focus) laterFrom.focus(); }
 document.getElementById('rw-later-open').addEventListener('click', openLater);
 // Leaving on purpose: the next visit to this tab asks before showing anything.
-document.getElementById('rw-close').addEventListener('click', () => { try { sessionStorage.removeItem(LIVE); } catch (e) {} });
+document.getElementById('rw-close').addEventListener('click', () => { try { sessionStorage.removeItem(KEY); } catch (e) {} });
 document.getElementById('rw-later-close').addEventListener('click', closeLater);
 later.addEventListener('click', e => { if (e.target === later) closeLater(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !later.hidden) closeLater(); });
@@ -1168,8 +1163,8 @@ document.getElementById('rw-later-send').addEventListener('click', async () => {
 });
 
 document.getElementById('rw-resume').addEventListener('click', () => {
-  const i = visible(steps[resumeAt]) ? resumeAt : 0;
-  resumeAt = 0;
+  const i = steps[resumeAt] && visible(steps[resumeAt]) ? resumeAt : 1;
+  offerResume = false; resumeAt = 0;
   show(i, 1);
   save();
 });
