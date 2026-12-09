@@ -373,7 +373,8 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
     </section>
 
     <section class="rw-step" data-id="timeoff" data-if="fill=yes" data-form>
-      <h1>Will you miss any work because of it?</h1>
+      <h1>Have you missed, or will you miss, work after the day it happened?</h1>
+      <p class="rw-sub">Not counting that day itself.</p>
       <div class="rw-choices two">
         <button type="button" class="rw-choice" data-set="timeoff=Yes">Yes</button>
         <button type="button" class="rw-choice" data-set="timeoff=No">No</button>
@@ -673,7 +674,7 @@ function renderReview() {
     ['doctor', 'Saw a health-care provider', a.doctor],
     ['prior', 'Earlier problems', [a.prior, a.prior === 'Yes' ? a.priorwhy : ''].filter(Boolean).join(': ')],
     ['ppe', 'Protective equipment', a.ppe],
-    ['timeoff', 'Missing work', a.timeoff],
+    ['timeoff', 'Work missed after that day', a.timeoff],
     ['extra', 'Anything else', a.extra],
   ];
   document.getElementById('rw-review').innerHTML = rows.filter(r => r[2]).map(r =>
