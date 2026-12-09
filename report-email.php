@@ -193,4 +193,9 @@ try {
 }
 
 if (!array_filter($sent)) reFail(502, 'It could not be sent. Save the PDF instead.');
+// The old page reads only ok, and says the principal (or the member) got it:
+// for that page, ok means exactly that.
+if (($legacy === 'principal' && !$sent['principal']) || ($legacy === 'me' && !$sent['me'])) {
+    reFail(502, 'It could not be sent. Save the PDF instead.');
+}
 echo json_encode(['ok' => true, 'sent' => $sent]);
