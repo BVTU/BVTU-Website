@@ -99,6 +99,8 @@ function bvtuNavSections(): array {
                      'desc'  => 'Committees, reporting, and your right to refuse unsafe work'],
                     ['label' => 'Report an injury or incident', 'url' => 'health-safety-report.php',
                      'desc'  => 'Violence, threats or near misses — Form 6A and WorkSafeBC'],
+                    ['label' => 'Refuse unsafe work', 'url' => 'health-safety-refuse.php',
+                     'desc'  => 'The steps when you believe work is dangerous'],
                 ]],
                 ['label' => 'Leave', 'items' => [
                     ['label' => 'Booking time off', 'url' => 'atrieve.php',

@@ -10,6 +10,8 @@
     { "q": "violence",              "expect": ["Report an Injury or Incident", "Health & Safety"] },
     { "q": "injured at work",       "expect": ["Report an Injury or Incident"] },
     { "q": "near miss",             "expect": ["Report an Injury or Incident"] },
+    { "q": "refuse unsafe work",    "expect": ["Refuse Unsafe Work"] },
+    { "q": "unsafe",                "expect": ["Refuse Unsafe Work", "Health & Safety"] },
     { "q": "sick leave",            "expect": ["Collective Agreement", "Contract Assistant"] },
     { "q": "prep time",             "expect": ["Collective Agreement", "Contract Assistant", "Letters of Understanding"] },
     { "q": "preparation time",      "expect": ["Collective Agreement", "Contract Assistant"] },

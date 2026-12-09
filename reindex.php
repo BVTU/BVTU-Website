@@ -254,6 +254,7 @@ function reindexDocTitle(string $filename): string {
         'ttoc-handbook-2025-2026.pdf'                   => 'TTOC Handbook 2025–2026',
         'ttoc-school-contacts-2025-2026.pdf'            => 'SD54 School Contacts 2025–2026',
         'worksafe-reporting-guide.pdf'                  => 'Form 6A and WorkSafeBC Reporting Poster',
+        'refusal-of-unsafe-work-flowchart.pdf'          => 'Refusal of Unsafe Work — flowchart',
     ];
     if (isset($named[$filename])) return $named[$filename];
 
@@ -604,10 +605,22 @@ $records = [
         'description' => 'Violence, threats, injuries and near misses at work: how to complete a WorkSafeBC Form 6A, report a claim to WorkSafeBC, and get support.',
         'content'     => 'form 6a 6a form WorkSafeBC WorkSafe BC report injury incident report violence '
                        . 'threat threatened assault assaulted hit kicked bitten hurt at work near miss '
-                       . 'witness Teleclaim claim psychological injury mental health claim refuse unsafe work '
+                       . 'witness Teleclaim claim psychological injury mental health claim PTSD trauma '
                        . 'safety plan behaviour plan debrief',
         'url'         => $baseUrl . '/health-safety-report.php',
         'priority'    => 9,
+        'members_only'=> false,
+    ],
+    [
+        'objectID'    => 'page_health-safety-refuse',
+        'type'        => 'page',
+        'title'       => 'Refuse Unsafe Work',
+        'description' => 'Your right to refuse unsafe work: the steps under the B.C. OHS Regulation, from reporting to your supervisor to a WorkSafeBC prevention officer, and the BCTF flowchart.',
+        'content'     => 'refuse unsafe work refusal of unsafe work right to refuse dangerous work unsafe '
+                       . 'hazard undue hazard section 3.12 joint health and safety committee worker rep '
+                       . 'prevention officer flowchart',
+        'url'         => $baseUrl . '/health-safety-refuse.php',
+        'priority'    => 8,
         'members_only'=> false,
     ],
     [

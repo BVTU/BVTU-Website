@@ -156,6 +156,9 @@ function docIndexRecords(): array {
         ['file' => 'documents/health-safety/worksafe-reporting-guide.pdf',
          'title' => 'Violence, Threats, Injuries & Near Misses — Reporting Poster', 'topic' => 'safety',
          'type' => 'Poster', 'date' => 'December 2026', 'guide' => 'health-safety-report.php'],
+        ['file' => 'documents/health-safety/refusal-of-unsafe-work-flowchart.pdf',
+         'title' => 'Refusal of Unsafe Work — flowchart', 'topic' => 'safety',
+         'type' => 'Handout', 'date' => 'BCTF Health and Safety Handbook 2023', 'guide' => 'health-safety-refuse.php'],
 
         // ── School calendars ─────────────────────────────────────────────────
         ['file' => 'documents/calendars/SD54-School-Calendar-2026-2027.pdf',
@@ -190,6 +193,7 @@ function docIndexGuideLabel(string $page): string {
         'about.php'                => 'About the BVTU',
         'trustee-candidates.php'   => 'Candidate responses',
         'health-safety-report.php' => 'Report an injury or incident',
+        'health-safety-refuse.php' => 'Refuse unsafe work',
     ];
     return $names[$page] ?? $page;
 }

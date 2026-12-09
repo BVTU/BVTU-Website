@@ -28,6 +28,8 @@ $member   = $loggedIn ? getMember() : null;
   <main class="page-content">
     <div class="container">
 
+      <?php require_once __DIR__ . '/inc/hs-tabs.php'; hsTabs(); ?>
+
       <!-- QUICK-ACCESS CARDS -->
       <style>
         .member-page-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; margin-bottom: 2.5rem; }
@@ -48,6 +50,15 @@ $member   = $loggedIn ? getMember() : null;
           <h3>Report an Injury or Incident</h3>
           <p>Violence, threats, injuries or near misses — Form 6A, WorkSafeBC, and a poster for the staff room.</p>
           <div class="member-page-card-arrow">What to do →</div>
+        </a>
+
+        <a href="health-safety-refuse.php" class="member-page-card">
+          <div class="member-page-card-icon">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
+          </div>
+          <h3>Refuse Unsafe Work</h3>
+          <p>The steps when you believe work is dangerous, and the BCTF flowchart.</p>
+          <div class="member-page-card-arrow">How it works →</div>
         </a>
 
         <a href="contact.php" class="member-page-card">

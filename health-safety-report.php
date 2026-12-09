@@ -67,7 +67,7 @@ $reportWs = 'https://www.worksafebc.com/en/claims/report-workplace-injury-illnes
     .rpt-more summary:hover { background: var(--gray-50); }
     .rpt-more-body { padding: 0 1.25rem 1rem; }
     .rpt-more-body p, .rpt-more-body li { font-size: .93rem; line-height: 1.6; margin: 0 0 .6rem; }
-    .rpt-more-body ol { padding-left: 1.2rem; margin: 0 0 .6rem; }
+    .rpt-more-body ol, .rpt-more-body ul { padding-left: 1.2rem; margin: 0 0 .6rem; }
 
     .rpt-poster { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 1.25rem; align-items: center; margin: 0 0 2rem; }
     .rpt-poster img { width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--border); display: block; }
@@ -93,6 +93,8 @@ $reportWs = 'https://www.worksafebc.com/en/claims/report-workplace-injury-illnes
 
   <main class="page-content">
     <div class="container">
+
+      <?php require_once __DIR__ . '/inc/hs-tabs.php'; hsTabs(); ?>
 
       <div class="rpt-steps">
         <section class="rpt-step">
@@ -189,8 +191,20 @@ $reportWs = 'https://www.worksafebc.com/en/claims/report-workplace-injury-illnes
         <details>
           <summary>Psychological injury claims</summary>
           <div class="rpt-more-body">
-            <p>Report symptoms to your employer and WorkSafeBC as soon as possible, even if they appear later. A WorkSafeBC mental disorder claim has its own test and needs a diagnosis from a psychiatrist or psychologist. A Form 6A does not.</p>
-            <p><a href="https://www.worksafebc.com/en/claims/report-workplace-injury-illness/mental-health-injury-claims" target="_blank" rel="noopener">WorkSafeBC: Mental health injury claims</a></p>
+            <?php /* From WorkSafeBC's "Frequently asked questions: Mental disorder
+                     claims" (CM089, R26/03). The school examples are ours, written
+                     to fit its two routes; WorkSafeBC gives none. Teachers and SEAs
+                     are not on its presumption list, which is why the record matters. */ ?>
+            <p>WorkSafeBC can cover a psychological injury (the Act calls it a <em>mental disorder</em>) that is either:</p>
+            <ul>
+              <li><strong>a reaction to a traumatic event at work</strong>, such as being assaulted by a student, or seeing a colleague or student seriously hurt; or</li>
+              <li><strong>mainly caused by a significant work-related stressor</strong>, or a build-up of them, such as repeated threats or assaults over a term, or bullying and harassment.</li>
+            </ul>
+            <p>It must be diagnosed by a psychiatrist or psychologist (for example, PTSD, anxiety or depression). Stress from the employer's own employment decisions, such as workload, discipline, evaluations or a transfer, is not covered.</p>
+            <p>Teachers and SEAs are not among the jobs WorkSafeBC presumes are linked to work, so the link has to be shown. Your Form 6A and notes are that record. A 6A itself does not need a diagnosis.</p>
+            <p>Tell your doctor or counsellor it is related to work, report symptoms to your employer and WorkSafeBC as soon as you can, even weeks later, and keep in touch with your employer about different duties if you need them. It is against the law for an employer to tell you not to report to WorkSafeBC.</p>
+            <p><a href="https://www.worksafebc.com/en/claims/report-workplace-injury-illness/mental-health-injury-claims" target="_blank" rel="noopener">WorkSafeBC: Mental health injury claims</a> ·
+               <a href="https://www.worksafebc.com/resources/health-care-providers/guides/frequently-asked-questions-mental-disorder-claims?lang=en" target="_blank" rel="noopener">FAQ: Mental disorder claims</a></p>
           </div>
         </details>
 
@@ -199,20 +213,6 @@ $reportWs = 'https://www.worksafebc.com/en/claims/report-workplace-injury-illnes
           <div class="rpt-more-body">
             <p>A student behaviour or support plan and a worker safety plan do different jobs. One does not replace the other.</p>
             <p>After an incident, ask your supervisor and the joint health and safety committee to review the risk controls, safe-work instructions and training. Where student behaviour is part of the risk, ask that the student's plan and the worker instructions be reviewed together.</p>
-          </div>
-        </details>
-
-        <details>
-          <summary>Refusing unsafe work</summary>
-          <div class="rpt-more-body">
-            <ol>
-              <li>Report the hazard to your supervisor and say you are refusing unsafe work.</li>
-              <li>The employer investigates with you.</li>
-              <li>If they say it is safe and you still refuse, a second investigation happens with a worker representative present.</li>
-              <li>Still unresolved: you and the employer must notify WorkSafeBC.</li>
-            </ol>
-            <p>Meanwhile you can be given other work without loss of pay. Before the refused work goes to someone else, the employer must give written notice to the worker representative. Contact your local president or joint health and safety rep early.</p>
-            <p><a href="https://www.worksafebc.com/en/health-safety/create-manage/rights-responsibilities/refusing-unsafe-work" target="_blank" rel="noopener">WorkSafeBC: Refusing unsafe work</a></p>
           </div>
         </details>
 
