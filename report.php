@@ -580,7 +580,10 @@ let pdfUrl = null, pdfBlob = null;
 let rev = 0;           // bumped on every answer change; a PDF built from an older rev is thrown away
 let building = null;   // the PDF build in progress, so two taps do not start two
 let finished = false;  // reached the end: answers are gone, so no going back into them
-function stale() { rev++; pdfBlob = null; }
+// Any change to the form, or to who gets it, means what was sent is out of
+// date: the "share the copies" step comes back.
+function unsent() { delete a.sentp; }
+function stale() { rev++; pdfBlob = null; unsent(); }
 let ret = null;  // the review step, when editing from it
 
 const KEEP_DAYS = 7;              // on the device; drafts on the server last 14 (inc/report-drafts.php)
@@ -780,7 +783,7 @@ document.addEventListener('click', e => {
     const k = pick.parentElement.dataset.pick;
     a[k] = pick.dataset.v;
     // Who gets a copy is not on the form: no need to rebuild the PDF.
-    if (k === 'union' || k === 'admin') { save(); fill(); return; }
+    if (k === 'union' || k === 'admin') { unsent(); save(); fill(); return; }
     changed(); return;
   }
   const chip = e.target.closest('[data-chips] .rw-chip');
@@ -1179,9 +1182,9 @@ document.getElementById('rw-send').addEventListener('click', () => sendPdf('me')
   });
   sel.appendChild(opt('other', 'Someone else'));
   // Who it goes to is not on the form: no need to rebuild the PDF.
-  sel.addEventListener('change', () => { a.admin2 = sel.value; a.admin2n = listedAdmin(sel.value); save(); updatePrincipal(); });
+  sel.addEventListener('change', () => { a.admin2 = sel.value; a.admin2n = listedAdmin(sel.value); unsent(); save(); updatePrincipal(); });
   [['f-oname', 'oname'], ['f-oemail', 'oemail']].forEach(([id, k]) => {
-    document.getElementById(id).addEventListener('input', e => { a[k] = e.target.value; save(); updatePrincipal(); });
+    document.getElementById(id).addEventListener('input', e => { a[k] = e.target.value; unsent(); save(); updatePrincipal(); });
   });
 })();
 document.getElementById('rw-psend-btn').addEventListener('click', () => sendPdf('principal'));
