@@ -937,7 +937,7 @@ document.getElementById('rw-again').addEventListener('click', () => { wipe(); lo
 let tx = 0, ty = 0;
 stage.addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
 stage.addEventListener('touchend', e => {
-  if (e.target.closest('input,textarea')) return;
+  if (e.target.closest('input,textarea,canvas')) return;     // canvas: the signature pad
   const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
   if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
 }, { passive: true });
