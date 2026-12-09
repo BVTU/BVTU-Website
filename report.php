@@ -271,10 +271,20 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
         <button type="button" class="rw-chip">Playground</button>
         <button type="button" class="rw-chip">Gym</button>
         <button type="button" class="rw-chip">Office</button>
-        <button type="button" class="rw-chip">Field trip</button>
+        <button type="button" class="rw-chip">Bus</button>
       </div>
       <div class="rw-field"><label for="f-spot">Place</label>
         <input id="f-spot" name="spot" placeholder="e.g. Room 12" data-req></div>
+      <div class="rw-field"><label>At your school?</label>
+        <div class="rw-chips" data-pick="site">
+          <button type="button" class="rw-chip" data-v="school">Yes</button>
+          <button type="button" class="rw-chip" data-v="away">No, somewhere else</button>
+        </div>
+      </div>
+      <div data-show="site=away" hidden>
+        <div class="rw-field"><label for="f-awayaddr">Address, with city</label>
+          <input id="f-awayaddr" name="awayaddr" autocomplete="off"></div>
+      </div>
     </section>
 
     <section class="rw-step" data-id="how" data-if="fill=yes" data-form>
@@ -608,6 +618,7 @@ function complete(s) {
     return a[b.dataset.set.split('=')[0]] !== undefined;
   }
   if (s.dataset.id === 'school') return a.school !== undefined && !!(a.location || '').trim();
+  if (s.dataset.id === 'where') return !!(a.spot || '').trim() && (a.site === 'school' || (a.site === 'away' && !!(a.awayaddr || '').trim()));
   return [...s.querySelectorAll('[data-req]')].every(el => (a[el.name] || '').trim() !== '');
 }
 function updateNext() {
@@ -680,7 +691,7 @@ function renderReview() {
     ['dob', 'Date of birth', a.dob],
     ['address', 'Address and phone', [a.addr, a.phone].filter(Boolean).join('\n')],
     ['when', 'When', [a.idate, a.itime].filter(Boolean).join(' at ')],
-    ['where', 'Where', a.spot],
+    ['where', 'Where', [a.spot, a.site === 'away' ? a.awayaddr : ''].filter(Boolean).join(', ')],
     ['how', 'What happened', a.how],
     ['injury', 'Effect on you', [a.injury, a.side ? 'Side: ' + a.side : ''].filter(Boolean).join('\n')],
     ['told', 'First told', [a.toldname, a.tdate, a.ttime].filter(Boolean).join(', ')],
@@ -755,16 +766,20 @@ function fitOrFlow(text, box, note) {
 function narrative() {
   const how = fitOrFlow(a.how, BOX.how, '(continued in Additional information)');
   const inj = fitOrFlow(a.injury, BOX.injury, '(continued in Additional information)');
+  const pri = a.prior === 'Yes' ? fitOrFlow(a.priorwhy, BOX.prior, '(continued in Additional information)') : { fit: '', rest: '' };
   const more = [how.rest && 'What happened, continued: ' + how.rest,
                 inj.rest && 'How it affected me, continued: ' + inj.rest,
+                pri.rest && 'Earlier pain or disability, continued: ' + pri.rest,
                 a.extra].filter(Boolean).join('\n');
   const ext = fitOrFlow(more, BOX.extra, '(continued on attached page)');
-  return { how: how.fit, injury: inj.fit, extra: ext.fit, over: ext.rest.length };
+  return { how: how.fit, injury: inj.fit, prior: pri.fit, extra: ext.fit, over: ext.rest.length };
 }
 
 function fields() {
   const [it, iap] = ampm(a.itime), [tt, tap] = ampm(a.ttime);
-  const place = [a.spot, a.location].filter(Boolean).join(', ');
+  // Field 18 is where it happened, not where they work: a field trip or a bus
+  // run is not at the school's address.
+  const place = [a.spot, a.site === 'away' ? a.awayaddr : a.location].filter(Boolean).join(', ');
   const nar = narrative();
   return {
     over: nar.over,
@@ -777,7 +792,7 @@ function fields() {
       '1 Date': a.idate, '1 Time': it,
       '3 Date': a.tdate, '4 Time': tt, '4': a.toldname,
       '6': a.firstaid === 'Yes' ? a.fadate : '', '7 Name of first aid attendant': a.firstaid === 'Yes' ? a.faname : '',
-      'If yes please explain': a.prior === 'Yes' ? fitBox(a.priorwhy, BOX.prior[0], BOX.prior[1]).fit : '',
+      'If yes please explain': nar.prior,
       '14': a.super, '15': nar.how, '16': nar.injury, '18': place,
       'Additional information': nar.extra, '22': today(),
     },
