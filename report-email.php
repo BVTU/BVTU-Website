@@ -62,17 +62,26 @@ if (turnstileCheck($_POST['cf-turnstile-response'] ?? '', turnstileClientIp()) =
  * it needs no schema, holds only a hash of the IP and some timestamps, and
  * losing it costs nothing. A school's staff share one IP, so five, not one.
  */
-$ip   = turnstileClientIp() ?: 'unknown';
-$rl   = rtrim(sys_get_temp_dir(), '/') . '/bvtu-report-' . sha1($ip . '|report-email') . '.json';
-$now  = time();
-$hits = [];
-if (is_file($rl)) {
-    $hits = json_decode((string)@file_get_contents($rl), true) ?: [];
+$ip  = turnstileClientIp() ?: 'unknown';
+$rl  = rtrim(sys_get_temp_dir(), '/') . '/bvtu-report-' . sha1($ip . '|report-email') . '.json';
+$now = time();
+// One lock around read, check and write, so simultaneous requests queue
+// rather than all reading the same count and all passing.
+$fh = @fopen($rl, 'c+');
+if ($fh && flock($fh, LOCK_EX)) {
+    $hits = json_decode((string)stream_get_contents($fh), true) ?: [];
     $hits = array_values(array_filter($hits, function ($t) use ($now) { return is_int($t) && $t > $now - 3600; }));
+    if (count($hits) >= 5) {
+        flock($fh, LOCK_UN); fclose($fh);
+        reFail(429, 'Too many emails from here just now. Save the PDF instead.');
+    }
+    $hits[] = $now;
+    ftruncate($fh, 0); rewind($fh);
+    fwrite($fh, json_encode($hits));
+    fflush($fh);
+    flock($fh, LOCK_UN);
 }
-if (count($hits) >= 5) reFail(429, 'Too many emails from here just now. Save the PDF instead.');
-$hits[] = $now;
-@file_put_contents($rl, json_encode($hits), LOCK_EX);
+if ($fh) fclose($fh);
 
 $tmp = tempnam(sys_get_temp_dir(), 'bvtu6a');
 $sent = false;

@@ -564,9 +564,11 @@ document.addEventListener('click', e => {
       a.schoolname = s.name;
       a.location = s.name + ', ' + s.address;
       a.econtact = s.contact; a.ephone = s.phone;
-      const who = s.contact.split(',')[0];
-      if (!a.toldname) a.toldname = who;
-      if (!a.super) a.super = who;
+      // Refresh names we filled in ourselves; keep any the member typed.
+      const who = s.contact.split(',')[0], prev = a.autowho || '';
+      if (!a.toldname || a.toldname === prev) a.toldname = who;
+      if (!a.super || a.super === prev) a.super = who;
+      a.autowho = who;
       if (!a.toldrole) a.toldrole = 'Supervisor';
     } else { a.schoolname = ''; }
     changed();
@@ -608,7 +610,7 @@ function show(i, dir, push = true) {
   if (s.dataset.id === 'ready') makePdf();
   if (s.dataset.id === 'end') forget();
   fill(); updateNext(); save();
-  if (push) history.pushState({ i: cur }, '');
+  if (push) history.pushState({ i: cur, d: ((history.state && history.state.d) || 0) + 1 }, '');
   const f = s.querySelector('input:not([type=checkbox]),textarea');
   if (f && !f.value && window.matchMedia('(hover: hover)').matches) f.focus();
 }
@@ -618,7 +620,13 @@ function go(dir) {
   let i = cur + dir;
   while (i >= 0 && i < steps.length && !visible(steps[i])) i += dir;
   if (i < 0 || i >= steps.length) return;
-  if (dir < 0) { history.back(); return; }
+  // Back through the browser's history while there is some of ours; after
+  // reopening a saved session there is none, and history.back() would leave.
+  if (dir < 0) {
+    if ((history.state && history.state.d) > 0) history.back();
+    else { show(i, -1, false); history.replaceState({ i: cur, d: 0 }, ''); }
+    return;
+  }
   show(i, dir);
 }
 nextBtn.addEventListener('click', () => go(1));
@@ -786,7 +794,7 @@ document.getElementById('rw-send').addEventListener('click', async () => {
 // ── Go ───────────────────────────────────────────────────────────────────
 load();
 if (!visible(steps[cur])) cur = 0;
-history.replaceState({ i: cur }, '');
+history.replaceState({ i: cur, d: 0 }, '');
 show(cur, 1, false);
 </script>
 </body>
