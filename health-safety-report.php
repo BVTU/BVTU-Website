@@ -109,7 +109,8 @@ $reportWs = 'https://www.worksafebc.com/en/claims/report-workplace-injury-illnes
           <h2>Complete a Form 6A</h2>
           <p>For violence, threats, injuries or near misses that affect you, including as a witness. No visible injury needed.</p>
           <p>Give it to your employer, not WorkSafeBC.</p>
-          <a class="btn btn-primary" href="<?= htmlspecialchars($form6a) ?>" target="_blank" rel="noopener">Get Form 6A</a>
+          <a class="btn btn-primary" href="report.php">Fill it in on your phone</a>
+          <a class="btn btn-outline" href="<?= htmlspecialchars($form6a) ?>" target="_blank" rel="noopener">Blank form</a>
         </section>
 
         <section class="rpt-step">

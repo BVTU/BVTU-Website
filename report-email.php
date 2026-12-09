@@ -1,0 +1,102 @@
+<?php
+/*
+ * report-email.php — email a member the Form 6A they filled in on report.php.
+ *
+ * The PDF was made on their phone. It passes through here only to be sent:
+ * written to a temp file because PHPMailer attaches from disk, and deleted in
+ * the same request whether or not the send worked. Nothing about the incident
+ * is stored. The site's email log records the address and the subject, as it
+ * does for every email; the subject and body are generic on purpose, so the
+ * log never says what happened to whom.
+ *
+ * This is a public endpoint that sends an attachment to any address, which is
+ * what a spammer wants. So: POST only, same-origin only, Turnstile when it is
+ * configured, a small per-IP hourly limit, and the file must be a PDF of a
+ * sensible size.
+ */
+require_once __DIR__ . '/inc/env.php';
+require_once __DIR__ . '/inc/turnstile.php';
+require_once __DIR__ . '/members/smtp.php';
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+
+function reFail(int $code, string $msg): void {
+    http_response_code($code);
+    echo json_encode(['ok' => false, 'error' => $msg]);
+    exit;
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') reFail(405, 'Not allowed.');
+
+// Same origin. Browsers send Origin on a fetch POST; a page elsewhere cannot
+// fake it, and a script without a browser gains nothing it could not get by
+// loading report.php anyway — the limit below is what stops volume.
+$origin = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
+$host   = (string)($_SERVER['HTTP_HOST'] ?? '');
+if ($origin !== '' && parse_url($origin, PHP_URL_HOST) !== preg_replace('/:\d+$/', '', $host)) {
+    reFail(403, 'Not allowed.');
+}
+
+$email = trim((string)($_POST['email'] ?? ''));
+if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
+    reFail(422, 'Check the email address.');
+}
+
+$f = $_FILES['pdf'] ?? null;
+if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) {
+    reFail(422, 'The form did not arrive. Save the PDF instead.');
+}
+// The filled 6A is about 180 KB. Two megabytes is generous and still useless
+// to anyone hoping to mail something else through us.
+if ($f['size'] < 1000 || $f['size'] > 2 * 1024 * 1024) reFail(422, 'That file is not the form.');
+$head = (string)file_get_contents($f['tmp_name'], false, null, 0, 5);
+if ($head !== '%PDF-') reFail(422, 'That file is not the form.');
+
+if (turnstileCheck($_POST['cf-turnstile-response'] ?? '', turnstileClientIp()) === 'failed') {
+    reFail(403, 'The spam check did not pass. Reload the page, or save the PDF instead.');
+}
+
+/*
+ * Five an hour per address. A file in the temp directory rather than a table:
+ * it needs no schema, holds only a hash of the IP and some timestamps, and
+ * losing it costs nothing. A school's staff share one IP, so five, not one.
+ */
+$ip   = turnstileClientIp() ?: 'unknown';
+$rl   = rtrim(sys_get_temp_dir(), '/') . '/bvtu-report-' . sha1($ip . '|report-email') . '.json';
+$now  = time();
+$hits = [];
+if (is_file($rl)) {
+    $hits = json_decode((string)@file_get_contents($rl), true) ?: [];
+    $hits = array_values(array_filter($hits, function ($t) use ($now) { return is_int($t) && $t > $now - 3600; }));
+}
+if (count($hits) >= 5) reFail(429, 'Too many emails from here just now. Save the PDF instead.');
+$hits[] = $now;
+@file_put_contents($rl, json_encode($hits), LOCK_EX);
+
+$tmp = tempnam(sys_get_temp_dir(), 'bvtu6a');
+$sent = false;
+try {
+    if ($tmp === false || !move_uploaded_file($f['tmp_name'], $tmp)) {
+        // exit() skips finally, so tidy up here before reFail() ends the request.
+        if ($tmp !== false) @unlink($tmp);
+        reFail(500, 'It could not be sent. Save the PDF instead.');
+    }
+    $body = "Your Form 6A is attached.\n\n"
+          . "1. Print it and sign it.\n"
+          . "2. Give it to your principal or supervisor. Keep a copy.\n"
+          . "3. Send a copy to your local president: lp54@bctf.ca\n\n"
+          . "If you are hurt or have symptoms, report it to WorkSafeBC as well: 1-888-967-5377.\n\n"
+          . "Bulkley Valley Teachers' Union";
+    $sent = siteMailWithAttachments(
+        $email,
+        'Your form from the BVTU',
+        $body,
+        [['path' => $tmp, 'name' => 'Form-6A.pdf']]
+    );
+} finally {
+    if ($tmp !== false && is_file($tmp)) @unlink($tmp);
+}
+
+if (!$sent) reFail(502, 'It could not be sent. Save the PDF instead.');
+echo json_encode(['ok' => true]);
