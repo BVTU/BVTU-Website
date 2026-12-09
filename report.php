@@ -1170,6 +1170,8 @@ function resetTurnstile(boxId) {
   if (window.turnstile && w) { try { window.turnstile.reset(w); } catch (e) {} }
 }
 document.getElementById('rw-send').addEventListener('click', () => sendPdf('me'));
+// Their own address is a recipient too: a new one means their copy went elsewhere.
+document.getElementById('f-email').addEventListener('input', () => { if (a.sentp) { unsent(); save(); } else edits++; });
 
 // The "send to" list for a school with no administrator on file: everyone
 // listed, by school, then someone else.
