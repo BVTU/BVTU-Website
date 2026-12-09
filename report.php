@@ -582,7 +582,8 @@ let building = null;   // the PDF build in progress, so two taps do not start tw
 let finished = false;  // reached the end: answers are gone, so no going back into them
 // Any change to the form, or to who gets it, means what was sent is out of
 // date: the "share the copies" step comes back.
-function unsent() { delete a.sentp; }
+let edits = 0;                    // counts those changes, so a send that finishes late can tell
+function unsent() { delete a.sentp; edits++; }
 function stale() { rev++; pdfBlob = null; unsent(); }
 let ret = null;  // the review step, when editing from it
 
@@ -1129,6 +1130,7 @@ async function sendPdf(mode) {
   if (mode === 'principal' && (!p || !p.name || !p.ref || !window.BVTU_UNIONS[a.union])) return;
   if (!pdfBlob) await makePdf();
   if (!pdfBlob) return;
+  const sentAt = edits;
   btn.disabled = true; btn.textContent = 'Sending…';
   try {
     const fd = new FormData();
@@ -1149,7 +1151,7 @@ async function sendPdf(mode) {
     if (r.ok && j.ok) {
       // Sent to the principal: their copy and the president's are done, so
       // the "share the copies" step has nothing left to ask.
-      if (mode === 'principal') { a.sentp = 'yes'; save(); }
+      if (mode === 'principal' && edits === sentAt) { a.sentp = 'yes'; save(); }
       ok.textContent = mode === 'principal' ? 'Sent to ' + p.name + '. Your copy is in your inbox.' : 'Sent. Check your inbox.';
       ok.hidden = false;
     } else { bad.textContent = j.error || 'It could not be sent. Save the PDF instead.'; bad.hidden = false; }
