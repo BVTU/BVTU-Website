@@ -94,9 +94,11 @@ try {
     $body = "Your Form 6A is attached.\n\n"
           . "1. Print it and sign it.\n"
           . "2. Give it to your principal or supervisor. Keep a copy.\n"
-          . "3. Send a copy to your local president: lp54@bctf.ca\n\n"
+          . "3. Send a copy to your local president:\n"
+          . "   BVTU (teachers): lp54@bctf.ca\n"
+          . "   CUPE 2145: president@cupe2145.ca\n\n"
           . "If you are hurt or have symptoms, report it to WorkSafeBC as well: 1-888-967-5377.\n\n"
-          . "Bulkley Valley Teachers' Union";
+          . "Bulkley Valley Teachers' Union and CUPE Local 2145";
     $sent = siteMailWithAttachments(
         $email,
         'Your form from the BVTU',

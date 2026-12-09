@@ -54,6 +54,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       --line: #aed4be; --bg: #f6faf7; --warn-bg: #fff6e0; --warn: #6b4a00;
     }
     * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
     html, body { margin: 0; height: 100%; }
     body { font-family: 'Assistant', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
            color: var(--ink); background: var(--bg); -webkit-text-size-adjust: 100%; }
@@ -422,6 +423,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
         <li><span class="rw-num">3</span> Send one to your local president</li>
       </ul>
       <a class="rw-big line" href="mailto:lp54@bctf.ca?subject=Form%206A">Email the BVTU president</a>
+      <a class="rw-big line" href="mailto:president@cupe2145.ca?subject=Form%206A">CUPE 2145 members: email your president</a>
     </section>
 
     <section class="rw-step" data-id="worksafe" data-if="hurt!=no">
