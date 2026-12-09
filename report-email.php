@@ -49,10 +49,6 @@ if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded
     reFail(422, 'The form did not arrive. Save the PDF instead.');
 }
 if ($f['size'] < 1000 || $f['size'] > 2 * 1024 * 1024) reFail(422, 'That file is not the form.');
-// Only the 6A goes out under our name: see inc/pdf6a-check.php.
-if (!pdf6aIsFilledForm((string)file_get_contents($f['tmp_name']), __DIR__ . '/forms/worksafebc-form-6a.pdf')) {
-    reFail(422, 'That file is not the form.');
-}
 
 if (turnstileCheck($_POST['cf-turnstile-response'] ?? '', turnstileClientIp()) === 'failed') {
     reFail(403, 'The spam check did not pass. Reload the page, or save the PDF instead.');
@@ -96,6 +92,12 @@ function reHit(string $key, int $max): bool {
 $peer = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
 if (!reHit('ip:' . $peer, 5) || !reHit('site', 30)) {
     reFail(429, 'Too many emails from here just now. Save the PDF instead.');
+}
+
+// Only the 6A goes out under our name: see inc/pdf6a-check.php. Checked
+// after the spam check and the rate limit, so parsing is never free.
+if (!pdf6aIsFilledForm((string)file_get_contents($f['tmp_name']), __DIR__ . '/forms/worksafebc-form-6a.pdf')) {
+    reFail(422, 'That file is not the form.');
 }
 
 $tmp = tempnam(sys_get_temp_dir(), 'bvtu6a');

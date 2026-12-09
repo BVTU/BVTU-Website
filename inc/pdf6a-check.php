@@ -25,8 +25,8 @@ declare(strict_types=1);
  * What a caller can still do: put their own words, or their own drawing, in
  * the 6A's own boxes. That is the same as filling the form by hand.
  *
- * forms/worksafebc-form-6a.fields.json holds the form's field objects and each
- * widget's rectangle, read from the PDF with pdf.js (a fill of every field,
+ * forms/worksafebc-form-6a.fields.json holds the form's field objects, each
+ * widget's rectangle and each field's own /AA actions (in pdf6aCanon form), read from the PDF with pdf.js (a fill of every field,
  * then each updated object that is not a widget is a field parent). It
  * belongs to that exact PDF, whose sha1 it records: replace both together.
  */
@@ -143,7 +143,7 @@ final class Pdf6aParser {
 function pdf6aFields(string $formPath): ?array {
     $j = @file_get_contents(preg_replace('/\.pdf$/', '.fields.json', $formPath));
     $d = $j === false ? null : json_decode($j, true);
-    return is_array($d) && isset($d['widgets'], $d['parents']) ? $d : null;
+    return is_array($d) && isset($d['widgets'], $d['parents'], $d['actions']) ? $d : null;
 }
 
 /** Every reference anywhere in a value. */
@@ -158,6 +158,22 @@ function pdf6aRefs(array $v): array {
 }
 
 function pdf6aName(?array $v): ?string { return $v && $v[0] === 'name' ? $v[1] : null; }
+
+/** A value as one comparable string: names decoded, dictionary keys sorted. */
+function pdf6aCanon(array $v): string {
+    switch ($v[0]) {
+        case 'dict':
+            $d = $v[1]; ksort($d, SORT_STRING);
+            $out = [];
+            foreach ($d as $k => $x) $out[] = '/' . bin2hex((string)$k) . ' ' . pdf6aCanon($x);
+            return '<<' . implode(' ', $out) . '>>';
+        case 'array': return '[' . implode(' ', array_map('pdf6aCanon', $v[1])) . ']';
+        case 'ref':   return $v[1] . 'R';
+        case 'name':  return '/' . bin2hex($v[1]);
+        case 'num':   return (string)(float)$v[1];
+        default:      return $v[0];                 // strings are encrypted bytes: never compared
+    }
+}
 
 /**
  * Parse the original form's last cross-reference stream: its offset, /Size,
@@ -226,12 +242,16 @@ function pdf6aIsFilledForm(string $pdf, string $formPath): bool {
         }
         $filter = $xd['Filter'] ?? null;
         if ($filter && pdf6aName($filter) !== 'FlateDecode') return false;
-        $data = $filter ? @gzuncompress($x['stream']) : $x['stream'];
-        if ($data === false) return false;
+        // A real update lists about a hundred objects at four bytes each. Cap the
+        // output so a small compressed bomb cannot run the worker out of memory.
+        if (strlen($x['stream']) > 16384) return false;
+        $data = $filter ? @gzuncompress($x['stream'], 65536) : $x['stream'];
+        if ($data === false || strlen($data) > 65536) return false;
         $w = array_map(function ($v) { return (int)$v[1]; }, $xd['W'][1] ?? []);
         if (count($w) !== 3 || $w[0] > 1 || $w[1] < 1 || $w[1] > 4 || $w[2] > 2) return false;
         $index = array_map(function ($v) { return (int)$v[1]; }, $xd['Index'][1] ?? [0, (int)($xd['Size'][1] ?? 0)]);
-        if (count($index) % 2) return false;
+        if (count($index) % 2 || count($index) > 400) return false;
+        for ($k = 1; $k < count($index); $k += 2) if ($index[$k] < 0 || $index[$k] > 2000) return false;
         $rowLen = array_sum($w); $pos = 0; $listed = [];
         for ($k = 0; $k < count($index); $k += 2) {
             for ($n = $index[$k]; $n < $index[$k] + $index[$k + 1]; $n++) {
@@ -286,6 +306,20 @@ function pdf6aIsFilledForm(string $pdf, string $formPath): bool {
                 for ($c = 0; $c < 4; $c++) if (abs($got[$c] - $want[$c]) > 0.05) return false;
             } elseif (isset($d['Rect']) || isset($d['AP'])) {
                 return false;
+            }
+            // Actions are the form's own (its date and number formatting),
+            // carried over unchanged. A caller may not add, change or remove one.
+            $wantAA = $fields['actions'][(string)$n] ?? null;
+            $gotAA = isset($d['AA']) ? pdf6aCanon($d['AA']) : null;
+            if ($gotAA !== $wantAA) return false;
+            // Appearance and border details: plain values, no actions or icons.
+            if (isset($d['MK'])) {
+                if ($d['MK'][0] !== 'dict') return false;
+                foreach ($d['MK'][1] as $k => $v) if (!in_array($k, ['R', 'BC', 'BG', 'CA', 'RC', 'AC'], true) || pdf6aRefs($v)) return false;
+            }
+            if (isset($d['BS'])) {
+                if ($d['BS'][0] !== 'dict') return false;
+                foreach ($d['BS'][1] as $k => $v) if (!in_array($k, ['Type', 'W', 'S', 'D'], true) || pdf6aRefs($v)) return false;
             }
             // A new object may be reached only as an appearance.
             foreach ($d as $k => $v) {
