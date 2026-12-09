@@ -1,13 +1,22 @@
 <?php
 /*
- * report-email.php — email a member the Form 6A they filled in on report.php.
+ * report-email.php — email the Form 6A a member filled in on report.php,
+ * to themselves (to=me) or to their principal (to=principal).
+ *
+ * To the principal: the address comes from inc/sd54-schools.php by school
+ * number, never from the request, so this cannot be pointed at anyone else.
+ * The member is CC'd and is the Reply-To, so the principal answers them and
+ * they have proof it went. The local president they chose is BCC'd, as the
+ * page tells them before they send.
  *
  * The PDF was made on their phone. It passes through here only to be sent:
  * written to a temp file because PHPMailer attaches from disk, and deleted in
  * the same request whether or not the send worked. Nothing about the incident
  * is stored. The site's email log records the address and the subject, as it
- * does for every email; the subject and body are generic on purpose, so the
- * log never says what happened to whom.
+ * does for every email. To the member, the subject and body are generic, so
+ * the log never says what happened to whom. To a principal, the subject names
+ * the member and school (a principal needs that), so the log records that
+ * this person sent a 6A; still nothing about what happened.
  *
  * This is a public endpoint that sends an attachment to any address, which is
  * what a spammer wants. So: POST only, same-origin only, Turnstile when it is
@@ -17,6 +26,7 @@
 require_once __DIR__ . '/inc/env.php';
 require_once __DIR__ . '/inc/turnstile.php';
 require_once __DIR__ . '/inc/pdf6a-check.php';
+require_once __DIR__ . '/inc/sd54-schools.php';
 require_once __DIR__ . '/members/smtp.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -42,6 +52,24 @@ if ($origin !== '' && parse_url($origin, PHP_URL_HOST) !== preg_replace('/:\d+$/
 $email = trim((string)($_POST['email'] ?? ''));
 if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254) {
     reFail(422, 'Check the email address.');
+}
+
+$to = (string)($_POST['to'] ?? 'me');
+if ($to !== 'me' && $to !== 'principal') reFail(422, 'Not allowed.');
+$school = $union = null; $who = '';
+if ($to === 'principal') {
+    $schools = sd54Schools();
+    $i = (string)($_POST['school'] ?? '');
+    $school = ctype_digit($i) ? ($schools[(int)$i] ?? null) : null;
+    if (!$school || !filter_var($school['email'] ?? '', FILTER_VALIDATE_EMAIL)) {
+        reFail(422, 'There is no address for that principal. Save the PDF instead.');
+    }
+    $union = reportUnions()[(string)($_POST['union'] ?? '')] ?? null;
+    if (!$union) reFail(422, 'Choose your union.');
+    // The member's name, for the principal's subject line. Letters, spaces and
+    // name punctuation only: it is shown to someone else under our name.
+    $who = trim(preg_replace('/\s+/u', ' ', (string)($_POST['name'] ?? '')));
+    if (!preg_match("/^[\p{L}][\p{L} .'\x{2019}-]{0,59}$/u", $who)) reFail(422, 'Check your name.');
 }
 
 $f = $_FILES['pdf'] ?? null;
@@ -90,7 +118,8 @@ function reHit(string $key, int $max): bool {
     return $ok;
 }
 $peer = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
-if (!reHit('ip:' . $peer, 5) || !reHit('site', 30)) {
+if (!reHit('ip:' . $peer, 5) || !reHit('site', 30)
+    || ($to === 'principal' && !reHit('school:' . $school['name'], 10))) {
     reFail(429, 'Too many emails from here just now. Save the PDF instead.');
 }
 
@@ -108,6 +137,24 @@ try {
         if ($tmp !== false) @unlink($tmp);
         reFail(500, 'It could not be sent. Save the PDF instead.');
     }
+    if ($to === 'principal') {
+        $contact = explode(',', $school['contact'])[0];
+        $body = "Dear {$contact},\n\n"
+              . "{$who} filled in the attached WorkSafeBC Form 6A (Worker's Report of Injury or "
+              . "Occupational Disease to Employer) and asked that it be sent to you. They are copied; "
+              . "reply to this email to reach them.\n\n"
+              . "Sent from Report It, the reporting guide of the Bulkley Valley Teachers' Union "
+              . "and CUPE Local 2145.";
+        $sent = siteMailWithAttachments(
+            $school['email'],
+            'Form 6A: ' . $who . ', ' . $school['name'],
+            $body,
+            [['path' => $tmp, 'name' => 'Form-6A.pdf']],
+            $email, $who, '',
+            [$email],
+            [$union['email']]
+        );
+    } else {
     $body = "Your Form 6A is attached.\n\n"
           . "1. Print it and sign it.\n"
           . "2. Give it to your principal or supervisor. Keep a copy.\n"
@@ -122,6 +169,7 @@ try {
         $body,
         [['path' => $tmp, 'name' => 'Form-6A.pdf']]
     );
+    }
 } finally {
     if ($tmp !== false && is_file($tmp)) @unlink($tmp);
 }

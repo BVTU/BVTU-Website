@@ -223,7 +223,8 @@ function siteMailWithAttachments(
     string $replyTo = '',
     string $replyToName = '',
     string $fromNameOverride = '',
-    array $cc = []
+    array $cc = [],
+    array $bcc = []
 ): bool {
     $cfg = __DIR__ . '/config.php';
     if (file_exists($cfg)) require_once $cfg;
@@ -261,6 +262,12 @@ function siteMailWithAttachments(
             // President, which is the very inbox this feature exists to fix.
             if (filter_var($addr, FILTER_VALIDATE_EMAIL)) $mail->addCC(siteDeliveryAddress($addr));
         }
+        foreach ($bcc as $addr) {
+            // Redirected too. On the test site every copy lands in one inbox and
+            // PHPMailer drops the duplicates, so the subject tag below is where
+            // a tester sees who would have been copied.
+            if (filter_var($addr, FILTER_VALIDATE_EMAIL)) $mail->addBCC(siteDeliveryAddress($addr));
+        }
 
         foreach ($attachments as $a) {
             if (!empty($a['path']) && file_exists($a['path'])) {
@@ -271,7 +278,9 @@ function siteMailWithAttachments(
         $mail->isHTML(false);
         $mail->CharSet = 'UTF-8';
         // Tagged on test with the address it would really have gone to.
-        $mail->Subject = siteMailSubject($subject, $to);
+        $mail->Subject = siteMailSubject($subject, $to
+            . ($cc  ? ' cc '  . implode(', ', $cc)  : '')
+            . ($bcc ? ' bcc ' . implode(', ', $bcc) : ''));
         $mail->Body    = $body;
 
         $mail->send();
@@ -285,7 +294,7 @@ function siteMailWithAttachments(
         // it calls isHTML(false) above, so what it sends is plain text. Logging
         // it as HTML would have the log strip_tags() a plain body and silently
         // delete anything between angle brackets.
-        _siteMailLog($logTo . ($cc ? ' (cc ' . implode(', ', $cc) . ')' : ''), $subject, true, '', $body, false);
+        _siteMailLog($logTo . ($cc ? ' (cc ' . implode(', ', $cc) . ')' : '') . ($bcc ? ' (bcc ' . implode(', ', $bcc) . ')' : ''), $subject, true, '', $body, false);
         return true;
     } catch (Exception $e) {
         $err = $mail->ErrorInfo;

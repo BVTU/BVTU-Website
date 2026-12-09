@@ -435,10 +435,22 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       <a class="rw-big solid" id="rw-dl" href="#" download>Save the PDF</a>
       <button type="button" class="rw-big line" id="rw-share" hidden>Share or print</button>
 
-      <div class="rw-field" style="margin-top:1.75rem"><label for="f-email">Or email it to me</label>
+      <div class="rw-field" style="margin-top:1.75rem"><label for="f-email">Your email</label>
         <input id="f-email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com"></div>
+      <div id="rw-psend" hidden>
+        <div class="rw-field"><label>Your union</label>
+          <div class="rw-chips" data-pick="union">
+            <button type="button" class="rw-chip" data-v="bvtu">BVTU</button>
+            <button type="button" class="rw-chip" data-v="cupe">CUPE 2145</button>
+          </div>
+        </div>
+        <p class="rw-sub" id="rw-pwho" hidden></p>
+        <button type="button" class="rw-big solid" id="rw-psend-btn" disabled>Send to my principal</button>
+        <p class="rw-ok" id="rw-psent" hidden></p>
+        <p class="rw-err" id="rw-psend-err" hidden></p>
+      </div>
       <?= turnstileWidget() ?>
-      <button type="button" class="rw-big line" id="rw-send">Email me a copy</button>
+      <button type="button" class="rw-big line" id="rw-send">Email it to me</button>
       <p class="rw-ok" id="rw-sent" hidden>Sent. Check your inbox.</p>
       <p class="rw-err" id="rw-send-err" hidden></p>
     </section>
@@ -505,7 +517,16 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
 </div>
 
 <style>.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }</style>
-<script>window.BVTU_SCHOOLS = <?= json_encode($schools, $jsonFlags) ?>; window.BVTU_EMPLOYER = <?= json_encode(sd54Employer(), $jsonFlags) ?>;</script>
+<?php
+// The page needs to know whether a principal can be emailed, not the address.
+$schoolsOut = array_map(function ($s) {
+    $s['mail'] = (bool)filter_var($s['email'] ?? '', FILTER_VALIDATE_EMAIL);
+    unset($s['email']);
+    return $s;
+}, $schools);
+$unionsOut = array_map(function ($u) { return ['name' => $u['name'], 'president' => $u['president']]; }, reportUnions());
+?>
+<script>window.BVTU_SCHOOLS = <?= json_encode($schoolsOut, $jsonFlags) ?>; window.BVTU_UNIONS = <?= json_encode($unionsOut, $jsonFlags) ?>; window.BVTU_EMPLOYER = <?= json_encode(sd54Employer(), $jsonFlags) ?>;</script>
 <?= turnstileScript() ?>
 <script type="module">
 const KEY = 'bvtu-report-v1';
@@ -578,6 +599,24 @@ function fill() {
   document.querySelectorAll('[data-show]').forEach(el => { el.hidden = !test(el.dataset.show); });
   document.querySelectorAll('[data-school]').forEach(b => b.classList.toggle('sel', String(a.school ?? '') === b.dataset.school));
   document.getElementById('rw-school-more').hidden = !(a.school === 'other' || (ret !== null && a.school !== undefined));
+  updatePrincipal();
+}
+
+/** The send-to-principal block: only for a listed school with an address. */
+function principal() {
+  const s = /^\d+$/.test(String(a.school ?? '')) ? window.BVTU_SCHOOLS[+a.school] : null;
+  return s && s.mail ? { school: +a.school, name: s.contact.split(',')[0] } : null;
+}
+function updatePrincipal() {
+  const p = principal(), box = document.getElementById('rw-psend');
+  box.hidden = !p;
+  if (!p) return;
+  const u = window.BVTU_UNIONS[a.union];
+  const btn = document.getElementById('rw-psend-btn'), who = document.getElementById('rw-pwho');
+  btn.textContent = 'Send to ' + p.name;
+  btn.disabled = !u;
+  who.hidden = !u;
+  if (u) who.textContent = p.name + ' gets the form. You get a copy. The ' + u.president + ' gets a private copy.';
 }
 document.addEventListener('input', e => {
   const el = e.target;
@@ -605,7 +644,13 @@ document.addEventListener('click', e => {
     changed(); return;
   }
   const pick = e.target.closest('[data-pick] [data-v]');
-  if (pick) { a[pick.parentElement.dataset.pick] = pick.dataset.v; changed(); return; }
+  if (pick) {
+    const k = pick.parentElement.dataset.pick;
+    a[k] = pick.dataset.v;
+    // Who gets a copy is not on the form: no need to rebuild the PDF.
+    if (k === 'union') { save(); fill(); return; }
+    changed(); return;
+  }
   const chip = e.target.closest('[data-chips] .rw-chip');
   if (chip) {
     const name = chip.parentElement.dataset.chips;
@@ -917,31 +962,48 @@ document.getElementById('rw-share').addEventListener('click', async () => {
   const dl = document.getElementById('rw-dl');
   try { await navigator.share({ files: [new File([pdfBlob], dl.download, { type: 'application/pdf' })], title: 'Form 6A' }); } catch (e) {}
 });
-document.getElementById('rw-send').addEventListener('click', async () => {
-  const btn = document.getElementById('rw-send'), ok = document.getElementById('rw-sent'), bad = document.getElementById('rw-send-err');
+async function sendPdf(mode) {
+  const ids = mode === 'principal'
+    ? ['rw-psend-btn', 'rw-psent', 'rw-psend-err'] : ['rw-send', 'rw-sent', 'rw-send-err'];
+  const [btn, ok, bad] = ids.map(id => document.getElementById(id));
+  const label = btn.textContent;
   const email = document.getElementById('f-email').value.trim();
-  ok.hidden = true; bad.hidden = true;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { bad.textContent = 'Check the email address.'; bad.hidden = false; return; }
+  document.querySelectorAll('#rw-sent, #rw-send-err, #rw-psent, #rw-psend-err').forEach(el => { el.hidden = true; });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { bad.textContent = 'Check your email address.'; bad.hidden = false; return; }
+  const p = principal();
+  if (mode === 'principal' && (!p || !window.BVTU_UNIONS[a.union])) return;
   if (!pdfBlob) await makePdf();
   if (!pdfBlob) return;
   btn.disabled = true; btn.textContent = 'Sending…';
   try {
     const fd = new FormData();
+    fd.append('to', mode);
     fd.append('email', email);
+    if (mode === 'principal') {
+      fd.append('school', String(p.school));
+      fd.append('union', a.union);
+      fd.append('name', [a.first, a.last].filter(Boolean).join(' '));
+    }
     fd.append('pdf', pdfBlob, 'form-6a.pdf');
     const ts = document.querySelector('[name="cf-turnstile-response"]');
     if (ts) fd.append('cf-turnstile-response', ts.value);
     const r = await fetch('report-email.php', { method: 'POST', body: fd, credentials: 'same-origin' });
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.ok) { ok.hidden = false; }
-    else { bad.textContent = j.error || 'It could not be sent. Save the PDF instead.'; bad.hidden = false; }
+    if (r.ok && j.ok) {
+      ok.textContent = mode === 'principal' ? 'Sent to ' + p.name + '. Your copy is in your inbox.' : 'Sent. Check your inbox.';
+      ok.hidden = false;
+    } else { bad.textContent = j.error || 'It could not be sent. Save the PDF instead.'; bad.hidden = false; }
   } catch (e) {
     bad.textContent = 'It could not be sent. Save the PDF instead.'; bad.hidden = false;
   }
-  btn.disabled = false; btn.textContent = 'Email me a copy';
+  btn.textContent = label;
+  btn.disabled = false;
+  if (mode === 'principal') updatePrincipal();
   // Turnstile tokens are single-use: get a fresh one for the next try.
   if (window.turnstile) { try { window.turnstile.reset(); } catch (e) {} }
-});
+}
+document.getElementById('rw-send').addEventListener('click', () => sendPdf('me'));
+document.getElementById('rw-psend-btn').addEventListener('click', () => sendPdf('principal'));
 
 // ── Go ───────────────────────────────────────────────────────────────────
 load();
