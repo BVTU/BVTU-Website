@@ -27,6 +27,12 @@ require_once __DIR__ . '/inc/sd54-schools.php';
 require_once __DIR__ . '/inc/turnstile.php';
 
 $schools = sd54Schools();
+
+/* The directory this script lives in, as the browser sees it. /report/ (the
+ * QR address with a trailing slash) would otherwise resolve every relative
+ * URL below — the form, pdf.js, the email endpoint — under /report/. Taken
+ * from SCRIPT_NAME so the staging copy under /test/ works the same way. */
+$base = rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/report.php'))), '/') . '/';
 $h = function ($v) { return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8'); };
 $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE;
 ?>
@@ -40,6 +46,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
   <meta name="description" content="Step by step on your phone after violence, a threat, an injury or a near miss at work — and help filling in your WorkSafeBC Form 6A.">
   <meta name="robots" content="noindex">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
+  <base href="<?= $h($base) ?>">
   <link rel="icon" href="favicon.ico">
   <style>
     :root {
@@ -485,12 +492,16 @@ function load() {
   try { const s = JSON.parse(sessionStorage.getItem(KEY) || 'null'); if (s && s.a) { a = s.a; cur = s.cur || 0; } } catch (e) {}
 }
 function save() {
+  if (steps[cur] && steps[cur].dataset.id === 'end') return;   // finished: nothing to come back to
   try { sessionStorage.setItem(KEY, JSON.stringify({ a, cur })); } catch (e) {}
 }
-function wipe() {
-  a = {}; cur = 0;
+function forget() {          // answers only; the screen stays where it is
+  a = {}; pdfBlob = null;
   try { sessionStorage.removeItem(KEY); } catch (e) {}
 }
+function wipe() { forget(); cur = 0; }
+// Any change to an answer makes an already-built PDF wrong.
+function changed() { pdfBlob = null; save(); fill(); updateNext(); }
 
 // ── Conditions ───────────────────────────────────────────────────────────
 function test(cond) {
@@ -533,16 +544,16 @@ document.addEventListener('click', e => {
   const set = e.target.closest('[data-set]');
   if (set) {
     const [k, v] = set.dataset.set.split('=');
-    a[k] = v; pdfBlob = null; save(); fill(); updateNext();
+    a[k] = v; changed();
     if (set.closest('[data-auto]')) setTimeout(() => go(1), 160);
     return;
   }
   const pick = e.target.closest('[data-pick] [data-v]');
-  if (pick) { a[pick.parentElement.dataset.pick] = pick.dataset.v; save(); fill(); return; }
+  if (pick) { a[pick.parentElement.dataset.pick] = pick.dataset.v; changed(); return; }
   const chip = e.target.closest('[data-chips] .rw-chip');
   if (chip) {
     const name = chip.parentElement.dataset.chips;
-    a[name] = chip.textContent.trim(); save(); fill(); updateNext(); return;
+    a[name] = chip.textContent.trim(); changed(); return;
   }
   const sch = e.target.closest('[data-school]');
   if (sch) {
@@ -558,7 +569,7 @@ document.addEventListener('click', e => {
       if (!a.super) a.super = who;
       if (!a.toldrole) a.toldrole = 'Supervisor';
     } else { a.schoolname = ''; }
-    save(); fill(); updateNext();
+    changed();
     if (s && ret === null) setTimeout(() => go(1), 160);
     else document.getElementById('rw-school-more').scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
@@ -595,7 +606,7 @@ function show(i, dir, push = true) {
   stage.scrollTop = 0;
   if (s.dataset.id === 'review') renderReview();
   if (s.dataset.id === 'ready') makePdf();
-  if (s.dataset.id === 'end') wipe();
+  if (s.dataset.id === 'end') forget();
   fill(); updateNext(); save();
   if (push) history.pushState({ i: cur }, '');
   const f = s.querySelector('input:not([type=checkbox]),textarea');
