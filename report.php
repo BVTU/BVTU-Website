@@ -582,15 +582,25 @@ const KEEP_DAYS = 7;              // on the device; drafts on the server last 14
 let offerResume = false;          // saved answers to offer on the start screen
 let resumeAt = 0;                 // where they left off
 const hasAnswers = o => !!o && typeof o === 'object' && Object.keys(o).length > 0;
-function readJson(store) { try { return JSON.parse(store.getItem(KEY) || 'null'); } catch (e) { return null; } }
+// Storage can be refused outright (privacy settings): even naming it throws.
+// Then the walkthrough simply runs without saving.
+function store(name) { try { return window[name] || null; } catch (e) { return null; } }
+function readJson(name) { try { const st = store(name); return st ? JSON.parse(st.getItem(KEY) || 'null') : null; } catch (e) { return null; } }
+function dropCopy(name) { try { const st = store(name); if (st) st.removeItem(KEY); } catch (e) {} }
+const fresh = o => !!o && typeof o.t === 'number' && Date.now() - o.t <= KEEP_DAYS * 864e5;
 function load() {
   const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || null;
   const reload = !!nav && nav.type === 'reload';
-  const tab = readJson(sessionStorage);
+  let tab = readJson('sessionStorage');
+  // Both copies carry the time they were saved and expire alike. A tab copy
+  // with no time is from before Dec 2026; it is honoured only on a reload of
+  // the tab that made it, then re-saved with one.
+  const legacy = !!tab && tab.t === undefined && reload;
+  if (tab && !fresh(tab) && !legacy) { dropCopy('sessionStorage'); tab = null; }
   // A reload carries straight on, with this tab's own answers.
   if (reload && tab && hasAnswers(tab.a)) { a = tab.a; cur = tab.cur || 0; return; }
-  let s = readJson(localStorage);
-  if (s && (!s.t || Date.now() - s.t > KEEP_DAYS * 864e5)) { try { localStorage.removeItem(KEY); } catch (e) {} s = null; }
+  let s = readJson('localStorage');
+  if (s && !fresh(s)) { dropCopy('localStorage'); s = null; }
   if (!s && tab && hasAnswers(tab.a)) s = tab;
   // Anything else asks first, wherever they stopped: on a shared device, the
   // next person must not land in, or quietly carry on with, someone's answers.
@@ -599,15 +609,13 @@ function load() {
 function save() {
   if (steps[cur] && steps[cur].dataset.id === 'end') return;   // finished: nothing to come back to
   if (offerResume) return;                                    // not chosen yet: leave the saved copy alone
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ a, cur, t: Date.now() }));
-    sessionStorage.setItem(KEY, JSON.stringify({ a, cur }));
-  } catch (e) {}
+  const copy = JSON.stringify({ a, cur, t: Date.now() });
+  ['localStorage', 'sessionStorage'].forEach(name => { try { const st = store(name); if (st) st.setItem(KEY, copy); } catch (e) {} });
 }
 function forget() {          // answers only; the screen stays where it is
   if (a.draftId) dropDraft(a.draftId);
   a = {}; stale(); resumeAt = 0; offerResume = false;
-  try { localStorage.removeItem(KEY); sessionStorage.removeItem(KEY); } catch (e) {}
+  dropCopy('localStorage'); dropCopy('sessionStorage');
   // Nothing of the report stays in the page either: the PDF, its link, the
   // review list, and every field and choice on the page.
   if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
@@ -1131,7 +1139,7 @@ function openLater() {
 function closeLater() { later.hidden = true; if (laterFrom && laterFrom.focus) laterFrom.focus(); }
 document.getElementById('rw-later-open').addEventListener('click', openLater);
 // Leaving on purpose: the next visit to this tab asks before showing anything.
-document.getElementById('rw-close').addEventListener('click', () => { try { sessionStorage.removeItem(KEY); } catch (e) {} });
+document.getElementById('rw-close').addEventListener('click', () => dropCopy('sessionStorage'));
 document.getElementById('rw-later-close').addEventListener('click', closeLater);
 later.addEventListener('click', e => { if (e.target === later) closeLater(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !later.hidden) closeLater(); });
