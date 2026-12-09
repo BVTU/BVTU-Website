@@ -150,10 +150,14 @@ try {
             [$union['email']]
         );
     } else {
+    // Signed on screen: nothing to print or sign, so the steps start at giving it.
+    $steps = $signed ? [] : ['Print it and sign it.'];
+    $steps[] = 'Give it to your principal or supervisor. Keep a copy.';
+    $steps[] = 'Send a copy to your local president:';
+    $list = '';
+    foreach ($steps as $k => $line) $list .= ($k + 1) . '. ' . $line . "\n";
     $body = "Your Form 6A is attached.\n\n"
-          . "1. Print it and sign it.\n"
-          . "2. Give it to your principal or supervisor. Keep a copy.\n"
-          . "3. Send a copy to your local president:\n"
+          . $list
           . "   BVTU (teachers): lp54@bctf.ca\n"
           . "   CUPE 2145: president@cupe2145.ca\n\n"
           . "If you are hurt or have symptoms, report it to WorkSafeBC as well: 1-888-967-5377.\n\n"

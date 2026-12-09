@@ -207,7 +207,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
 
     <section class="rw-step" data-id="blank" data-if="fill=no">
       <h1>Get the form</h1>
-      <p>Fill it in, sign it, and give it to your principal.</p>
+      <p>Fill it in, sign it here, and give it to your principal.</p>
       <a class="rw-big line" href="forms/worksafebc-form-6a.pdf" target="_blank" rel="noopener">Open Form 6A</a>
     </section>
 
