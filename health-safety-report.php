@@ -76,8 +76,9 @@ $reportWs = 'https://www.worksafebc.com/en/claims/report-workplace-injury-illnes
 
     .rpt-contacts { display: flex; flex-wrap: wrap; gap: .5rem 2.5rem; }
     .rpt-contacts strong { display: block; color: var(--primary-dk); }
-    /* The walkthrough is built for a phone. On a computer, the code hands it over;
-       on a phone or tablet the button above already does. */
+    /* The same walkthrough runs here or on a phone. On a computer the code
+       hands it over to a phone; on a phone or tablet it would only point at
+       itself, so it is hidden. */
     .rpt-qr { display: flex; align-items: center; gap: .75rem; margin: 1rem 0 0; }
     .rpt-qr img { width: 112px; height: 112px; flex: none; }
     .rpt-qr figcaption { font-size: .88rem; font-weight: 600; color: var(--gray-600, #4b5563); }
@@ -114,11 +115,11 @@ $reportWs = 'https://www.worksafebc.com/en/claims/report-workplace-injury-illnes
           <h2>Complete a Form 6A</h2>
           <p>For violence, threats, injuries or near misses that affect you. No visible injury needed.</p>
           <p>Give it to your employer, not WorkSafeBC.</p>
-          <a class="btn btn-primary" href="report.php">Fill it in on your phone</a>
+          <a class="btn btn-primary" href="report.php">Fill it out together</a>
           <a class="btn btn-outline" href="<?= htmlspecialchars($form6a) ?>" target="_blank" rel="noopener">Blank form</a>
           <figure class="rpt-qr">
             <img src="images/report-qr.svg" width="112" height="112" alt="QR code for bvtu.ca/report">
-            <figcaption>Scan to open it on your phone</figcaption>
+            <figcaption>Or scan to fill it out on your phone</figcaption>
           </figure>
         </section>
 

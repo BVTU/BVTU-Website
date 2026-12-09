@@ -14,10 +14,14 @@
  *   field names in FIELDS below must be checked against the new one.
  *
  * Privacy
- *   Answers never leave the phone unless the member asks for the email copy
- *   (report-email.php, which sends and keeps nothing). They live in
- *   sessionStorage so a locked screen does not lose them, and are cleared at
- *   the end. pdf.js is served from this site, not a CDN, for the same reason.
+ *   Answers never leave the device unless the member asks: for the emailed
+ *   form (report-email.php, which sends and keeps nothing), or for a link to
+ *   finish later (report-draft.php, which keeps only a copy encrypted on the
+ *   device, under a key that lives in the emailed link: see
+ *   inc/report-drafts.php). On the device they live in localStorage for
+ *   KEEP_DAYS, so closing the tab does not lose them; reopening offers to pick
+ *   up or start over. Finishing or starting over clears them, here and on the
+ *   server. pdf.js is served from this site, not a CDN, for the same reason.
  *
  * Deliberately not on the site's usual chrome: no nav bar, no search, a close
  * button back to the full guide. It is built for a phone held in one hand.
@@ -43,7 +47,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0e3d24">
   <title>Report It — Bulkley Valley Teachers' Union</title>
-  <meta name="description" content="Step by step on your phone after violence, a threat, an injury or a near miss at work — and help filling in your WorkSafeBC Form 6A.">
+  <meta name="description" content="Step by step, on a phone or computer, after violence, a threat, an injury or a near miss at work — and help filling in your WorkSafeBC Form 6A.">
   <meta name="robots" content="noindex">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
   <base href="<?= $h($base) ?>">
@@ -65,6 +69,11 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
     .rw-top button, .rw-top a { appearance: none; border: 0; background: transparent; color: #fff; width: 44px; height: 44px; border-radius: 50%;
                                 display: flex; align-items: center; justify-content: center; font-size: 1.5rem; text-decoration: none; cursor: pointer; flex-shrink: 0; }
     .rw-top button:disabled { visibility: hidden; }
+    .rw-top .rw-later-open { width: auto; border-radius: 22px; padding: 0 .85rem; font-size: .92rem; font-weight: 700; border: 1.5px solid rgba(255,255,255,.45); height: 36px; }
+    .rw-later { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+    .rw-later-box { background: #fff; width: 100%; max-width: 520px; border-radius: 18px 18px 0 0; padding: 1.4rem 1.25rem max(1.25rem, env(safe-area-inset-bottom)); max-height: 100dvh; overflow-y: auto; }
+    @media (min-width: 560px) { .rw-later { align-items: center; } .rw-later-box { border-radius: 18px; } }
+    .rw-later-box h2 { margin: 0 0 .4rem; }
     .rw-bar { flex: 1; height: 6px; background: rgba(255,255,255,.2); border-radius: 3px; overflow: hidden; }
     .rw-bar i { display: block; height: 100%; width: 0; background: #8fe0b0; transition: width .25s; }
 
@@ -137,6 +146,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
   <header class="rw-top">
     <button type="button" id="rw-back" aria-label="Back" disabled>&#8592;</button>
     <div class="rw-bar" aria-hidden="true"><i id="rw-bar"></i></div>
+    <button type="button" class="rw-later-open" id="rw-later-open" hidden>Finish later</button>
     <a href="health-safety-report.php" aria-label="Close">&#215;</a>
   </header>
 
@@ -150,7 +160,9 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       <p class="rw-kicker">BVTU &middot; Report it</p>
       <h1>Something happened at work?</h1>
       <p>Violence, a threat, an injury or a near miss. We'll go one step at a time.</p>
-      <p class="rw-sub">Your answers stay on this phone.</p>
+      <p class="rw-sub">Your answers stay on this device.</p>
+      <p class="rw-err" id="rw-link-err" hidden></p>
+      <button type="button" class="rw-big solid" id="rw-resume" hidden>Pick up where you left off</button>
     </section>
 
     <section class="rw-step" data-id="what" data-auto>
@@ -452,7 +464,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
         <p class="rw-ok" id="rw-psent" hidden></p>
         <p class="rw-err" id="rw-psend-err" hidden></p>
       </div>
-      <?= turnstileWidget() ?>
+      <div id="rw-ts-ready"><?= turnstileWidget() ?></div>
       <button type="button" class="rw-big line" id="rw-send">Email it to me</button>
       <p class="rw-ok" id="rw-sent" hidden>Sent. Check your inbox.</p>
       <p class="rw-err" id="rw-send-err" hidden></p>
@@ -520,6 +532,20 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
 </div>
 
 <style>.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }</style>
+<div class="rw-later" id="rw-later" hidden role="dialog" aria-modal="true" aria-labelledby="rw-later-h">
+  <div class="rw-later-box">
+    <h2 id="rw-later-h">Finish later</h2>
+    <p class="rw-sub">We'll email you a link to pick up where you left off, on any device.</p>
+    <div class="rw-field"><label for="f-later-email">Your email</label>
+      <input id="f-later-email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com"></div>
+    <div id="rw-ts-later"><?= turnstileWidget() ?></div>
+    <button type="button" class="rw-big solid" id="rw-later-send">Email me a link</button>
+    <p class="rw-ok" id="rw-later-ok" hidden></p>
+    <p class="rw-err" id="rw-later-err" hidden></p>
+    <button type="button" class="rw-big line" id="rw-later-close">Keep going</button>
+  </div>
+</div>
+
 <?php
 // The page needs who can be emailed at each school, not their addresses.
 $schoolsOut = array_map(function ($s) {
@@ -548,16 +574,36 @@ let finished = false;  // reached the end: answers are gone, so no going back in
 function stale() { rev++; pdfBlob = null; }
 let ret = null;  // the review step, when editing from it
 
+const KEEP_DAYS = 7;              // on the device; drafts on the server last 14 (inc/report-drafts.php)
+const LIVE = 'bvtu-report-live';  // sessionStorage: this tab is mid-walkthrough, so a reload goes straight back
+let resumeAt = 0;                 // a saved walkthrough to offer on the start screen
 function load() {
-  try { const s = JSON.parse(sessionStorage.getItem(KEY) || 'null'); if (s && s.a) { a = s.a; cur = s.cur || 0; } } catch (e) {}
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
+  if (!s || !s.a || !s.t || Date.now() - s.t > KEEP_DAYS * 864e5) {
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    return;
+  }
+  a = s.a;
+  let live = false;
+  try { live = sessionStorage.getItem(LIVE) === '1'; } catch (e) {}
+  // A reload in the same tab carries on. Coming back later asks first: on a
+  // shared device, the next person should not land in someone's answers.
+  if (live) cur = s.cur || 0;
+  else if ((s.cur || 0) > 0) { resumeAt = s.cur; cur = 0; }
 }
 function save() {
   if (steps[cur] && steps[cur].dataset.id === 'end') return;   // finished: nothing to come back to
-  try { sessionStorage.setItem(KEY, JSON.stringify({ a, cur })); } catch (e) {}
+  if (resumeAt) return;                                       // not chosen yet: leave the saved copy alone
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ a, cur, t: Date.now() }));
+    sessionStorage.setItem(LIVE, '1');
+  } catch (e) {}
 }
 function forget() {          // answers only; the screen stays where it is
-  a = {}; stale();
-  try { sessionStorage.removeItem(KEY); } catch (e) {}
+  if (a.draftId) dropDraft(a.draftId);
+  a = {}; stale(); resumeAt = 0;
+  try { localStorage.removeItem(KEY); sessionStorage.removeItem(LIVE); sessionStorage.removeItem(KEY); } catch (e) {}
   // Nothing of the report stays in the page either: the PDF, its link, the
   // review list, and every field and choice on the page.
   if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
@@ -724,11 +770,18 @@ function complete(s) {
 }
 function updateNext() {
   const s = steps[cur], id = s.dataset.id;
-  const labels = { start: 'Start', review: 'Make my 6A', end: '' };
+  const labels = { start: resumeAt ? 'Start over' : 'Start', review: 'Make my 6A', end: '' };
   nextBtn.textContent = labels[id] !== undefined ? labels[id] : 'Next';
   foot.hidden = id === 'end' || (s.dataset.auto !== undefined && !complete(s));
   nextBtn.disabled = !complete(s);
   backBtn.disabled = cur === 0 || finished;
+  document.getElementById('rw-resume').hidden = !(id === 'start' && resumeAt);
+  // Two choices on the start screen: picking up is the main one.
+  const offer = id === 'start' && !!resumeAt;
+  nextBtn.classList.toggle('line', offer); nextBtn.classList.toggle('solid', !offer);
+  // Finish later: while there is something to finish, up to the form being made.
+  const readyAt = steps.findIndex(x => x.dataset.id === 'ready');
+  document.getElementById('rw-later-open').hidden = !(cur > 0 && cur < readyAt && !finished);
   const vis = steps.filter(visible), i = vis.indexOf(s);
   bar.style.width = Math.round((i / (vis.length - 1)) * 100) + '%';
 }
@@ -756,6 +809,9 @@ function advanceFrom(i) {
 }
 function go(dir) {
   if (dir < 0 && finished) return;
+  // On the start screen with a saved walkthrough on offer, the footer button
+  // is "Start over".
+  if (dir > 0 && cur === 0 && resumeAt) { forget(); fill(); }
   if (dir > 0 && !complete(steps[cur])) return;
   if (dir > 0 && ret !== null) { const r = ret; ret = null; show(r, 1); return; }
   let i = cur + dir;
@@ -969,7 +1025,7 @@ async function buildPdf() {
     console.error(e);
     dl.textContent = 'Try again';
     dl.href = '#';
-    err.textContent = 'The form could not be made on this phone.';
+    err.textContent = 'The form could not be made on this device.';
     err.hidden = false;
   }
 }
@@ -1005,7 +1061,7 @@ async function sendPdf(mode) {
       fd.append('name', [a.first, a.last].filter(Boolean).join(' '));
     }
     fd.append('pdf', pdfBlob, 'form-6a.pdf');
-    const ts = document.querySelector('[name="cf-turnstile-response"]');
+    const ts = document.querySelector('#rw-ts-ready [name="cf-turnstile-response"]');
     if (ts) fd.append('cf-turnstile-response', ts.value);
     const r = await fetch('report-email.php', { method: 'POST', body: fd, credentials: 'same-origin' });
     const j = await r.json().catch(() => ({}));
@@ -1019,14 +1075,126 @@ async function sendPdf(mode) {
   btn.textContent = label;
   btn.disabled = false;
   if (mode === 'principal') updatePrincipal();
-  // Turnstile tokens are single-use: get a fresh one for the next try.
-  if (window.turnstile) { try { window.turnstile.reset(); } catch (e) {} }
+  resetTurnstile('rw-ts-ready');
+}
+// Turnstile tokens are single-use: get a fresh one for the next try.
+function resetTurnstile(boxId) {
+  const w = document.querySelector('#' + boxId + ' .cf-turnstile');
+  if (window.turnstile && w) { try { window.turnstile.reset(w); } catch (e) {} }
 }
 document.getElementById('rw-send').addEventListener('click', () => sendPdf('me'));
 document.getElementById('rw-psend-btn').addEventListener('click', () => sendPdf('principal'));
 
+// ── Finish later ─────────────────────────────────────────────────────────
+const hex = u => Array.from(u, x => x.toString(16).padStart(2, '0')).join('');
+const unhex = h => new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
+const b64 = buf => { let s = ''; new Uint8Array(buf).forEach(x => { s += String.fromCharCode(x); }); return btoa(s); };
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+/** Encrypt the answers with a fresh key. The server gets iv and data; the key goes only in the link. */
+async function sealDraft() {
+  const raw = crypto.getRandomValues(new Uint8Array(32)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
+  const plain = new TextEncoder().encode(JSON.stringify({ v: 1, a, at: steps[cur].dataset.id }));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain);
+  return { key: hex(raw), iv: b64(iv), data: b64(ct) };
+}
+async function openDraft(id, keyHex) {
+  const r = await fetch('report-draft.php?id=' + encodeURIComponent(id), { cache: 'no-store' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.error || 'That link has expired.');
+  const key = await crypto.subtle.importKey('raw', unhex(keyHex), 'AES-GCM', false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(j.iv) }, key, unb64(j.data));
+  const o = JSON.parse(new TextDecoder().decode(plain));
+  if (!o || typeof o.a !== 'object' || o.a === null) throw new Error('That link could not be opened.');
+  return o;
+}
+function dropDraft(id) {
+  const fd = new FormData(); fd.append('action', 'delete'); fd.append('id', id);
+  fetch('report-draft.php', { method: 'POST', body: fd, keepalive: true, credentials: 'same-origin' }).catch(() => {});
+}
+
+const later = document.getElementById('rw-later');
+let laterFrom = null;
+function openLater() {
+  laterFrom = document.activeElement;
+  ['rw-later-ok', 'rw-later-err'].forEach(id => { document.getElementById(id).hidden = true; });
+  const em = document.getElementById('f-later-email');
+  if (!em.value) em.value = document.getElementById('f-email').value;
+  later.hidden = false;
+  em.focus();
+}
+function closeLater() { later.hidden = true; if (laterFrom && laterFrom.focus) laterFrom.focus(); }
+document.getElementById('rw-later-open').addEventListener('click', openLater);
+document.getElementById('rw-later-close').addEventListener('click', closeLater);
+later.addEventListener('click', e => { if (e.target === later) closeLater(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !later.hidden) closeLater(); });
+document.getElementById('rw-later-send').addEventListener('click', async () => {
+  const btn = document.getElementById('rw-later-send'), ok = document.getElementById('rw-later-ok'), bad = document.getElementById('rw-later-err');
+  const email = document.getElementById('f-later-email').value.trim();
+  ok.hidden = true; bad.hidden = true;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { bad.textContent = 'Check your email address.'; bad.hidden = false; return; }
+  btn.disabled = true; btn.textContent = 'Sending…';
+  try {
+    const sealed = await sealDraft();
+    const fd = new FormData();
+    fd.append('action', 'save'); fd.append('email', email);
+    fd.append('iv', sealed.iv); fd.append('data', sealed.data); fd.append('key', sealed.key);
+    if (a.draftId) fd.append('replace', a.draftId);
+    const ts = document.querySelector('#rw-ts-later [name="cf-turnstile-response"]');
+    if (ts) fd.append('cf-turnstile-response', ts.value);
+    const r = await fetch('report-draft.php', { method: 'POST', body: fd, credentials: 'same-origin' });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j.ok) {
+      a.draftId = j.id; save();
+      ok.textContent = 'Sent. The link works for 14 days.'; ok.hidden = false;
+    } else { bad.textContent = j.error || 'It could not be sent. Your answers are still on this device.'; bad.hidden = false; }
+  } catch (e) {
+    bad.textContent = 'It could not be sent. Your answers are still on this device.'; bad.hidden = false;
+  }
+  btn.disabled = false; btn.textContent = 'Email me a link';
+  resetTurnstile('rw-ts-later');
+});
+
+document.getElementById('rw-resume').addEventListener('click', () => {
+  const i = visible(steps[resumeAt]) ? resumeAt : 0;
+  resumeAt = 0;
+  show(i, 1);
+  save();
+});
+
+// Enter moves on from a one-line answer, as it would in any form on a computer.
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.isComposing || !later.hidden) return;
+  const t = e.target;
+  if (!t || t.tagName !== 'INPUT' || !t.closest('.rw-step.on')) return;
+  e.preventDefault();
+  if (!nextBtn.disabled && !foot.hidden) go(1);
+});
+
 // ── Go ───────────────────────────────────────────────────────────────────
-load();
+// Opened from a finish-later link: /report/?d=<id>#k=<key>.
+const linkId = new URLSearchParams(location.search).get('d');
+if (linkId !== null) {
+  const m = /^#k=([a-f0-9]{64})$/.exec(location.hash);
+  // Take the key out of the address bar and history straight away.
+  history.replaceState(null, '', location.pathname);
+  try {
+    if (!m || !/^[a-f0-9]{32}$/.test(linkId)) throw new Error('That link could not be opened.');
+    const o = await openDraft(linkId, m[1]);
+    a = o.a; a.draftId = linkId;
+    const i = steps.findIndex(x => x.dataset.id === o.at);
+    cur = i > 0 ? i : 0;
+    save();
+  } catch (e) {
+    load();
+    const le = document.getElementById('rw-link-err');
+    le.textContent = e && e.message ? e.message : 'That link could not be opened.';
+    le.hidden = false;
+  }
+} else {
+  load();
+}
 if (!visible(steps[cur])) cur = 0;
 history.replaceState({ i: cur, d: 0 }, '');
 show(cur, 1, false);

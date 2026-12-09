@@ -27,6 +27,7 @@ require_once __DIR__ . '/inc/env.php';
 require_once __DIR__ . '/inc/turnstile.php';
 require_once __DIR__ . '/inc/pdf6a-check.php';
 require_once __DIR__ . '/inc/sd54-schools.php';
+require_once __DIR__ . '/inc/report-limit.php';
 require_once __DIR__ . '/members/smtp.php';
 
 header('Content-Type: application/json; charset=utf-8');
@@ -84,44 +85,11 @@ if (turnstileCheck($_POST['cf-turnstile-response'] ?? '', turnstileClientIp()) =
     reFail(403, 'The spam check did not pass. Reload the page, or save the PDF instead.');
 }
 
-/*
- * Five an hour per connection, and thirty an hour for the whole site. Files
- * in the temp directory rather than a table: no schema, nothing in them but a
- * hash and some timestamps, and losing them costs nothing. A school's staff
- * share one address, so five, not one.
- *
- * Keyed on REMOTE_ADDR, as event-db.php's limits are. Not on
- * turnstileClientIp(): that prefers CF-Connecting-IP, which a caller talking
- * to the server directly can set to anything, getting a fresh allowance per
- * request. The site-wide cap stops volume whatever the address turns out to be.
- */
-function reHit(string $key, int $max): bool {
-    $file = rtrim(sys_get_temp_dir(), '/') . '/bvtu-report-' . sha1($key . '|report-email') . '.json';
-    $now  = time();
-    $fh   = @fopen($file, 'c+');
-    if (!$fh) return true;                      // cannot count: do not block a member
-    $ok = true;
-    // One lock around read, check and write, so simultaneous requests queue
-    // rather than all reading the same count and all passing.
-    if (flock($fh, LOCK_EX)) {
-        $hits = json_decode((string)stream_get_contents($fh), true) ?: [];
-        $hits = array_values(array_filter($hits, function ($t) use ($now) { return is_int($t) && $t > $now - 3600; }));
-        if (count($hits) >= $max) {
-            $ok = false;
-        } else {
-            $hits[] = $now;
-            ftruncate($fh, 0); rewind($fh);
-            fwrite($fh, json_encode($hits));
-            fflush($fh);
-        }
-        flock($fh, LOCK_UN);
-    }
-    fclose($fh);
-    return $ok;
-}
+// Five an hour per connection, thirty for the site, ten per school to a
+// principal: see inc/report-limit.php.
 $peer = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
-if (!reHit('ip:' . $peer, 5) || !reHit('site', 30)
-    || ($to === 'principal' && !reHit('school:' . $school['name'], 10))) {
+if (!reportRateHit('ip:' . $peer, 5, 'report-email') || !reportRateHit('site', 30, 'report-email')
+    || ($to === 'principal' && !reportRateHit('school:' . $school['name'], 10, 'report-email'))) {
     reFail(429, 'Too many emails from here just now. Save the PDF instead.');
 }
 
