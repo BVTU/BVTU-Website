@@ -79,6 +79,8 @@ if ($to === 'principal') {
         $oe = trim((string)($_POST['oemail'] ?? ''));
         if (!$nameOk($on)) reFail(422, 'Check their name.');
         if (!filter_var($oe, FILTER_VALIDATE_EMAIL) || strlen($oe) > 254) reFail(422, 'Check their email address.');
+        // Every administrator is at the district, so this is no way to mail anyone else.
+        if (!preg_match('/@sd54\.bc\.ca$/i', $oe)) reFail(422, 'Use their @sd54.bc.ca address.');
         $admin = ['name' => $on, 'email' => $oe];
     } elseif (preg_match('/^(\d{1,3}):(\d{1,3})$/', $ref, $m)) {
         $admin = $schools[(int)$m[1]]['admins'][(int)$m[2]] ?? null;
@@ -106,11 +108,12 @@ if (turnstileCheck($_POST['cf-turnstile-response'] ?? '', turnstileClientIp()) =
     reFail(403, 'The spam check did not pass. Reload the page, or save the PDF instead.');
 }
 
-// Five an hour per connection, thirty for the site, ten per school to a
-// principal: see inc/report-limit.php.
+// Five an hour per connection, thirty for the site; to a principal, ten per
+// recipient and ten per sending school: see inc/report-limit.php.
 $peer = (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
 if (!reportRateHit('ip:' . $peer, 5, 'report-email') || !reportRateHit('site', 30, 'report-email')
-    || ($to === 'principal' && !reportRateHit('to:' . strtolower($admin['email']), 10, 'report-email'))) {
+    || ($to === 'principal' && (!reportRateHit('to:' . strtolower($admin['email']), 10, 'report-email')
+                                || !reportRateHit('school:' . ($school['name'] ?? '-'), 10, 'report-email')))) {
     reFail(429, 'Too many emails from here just now. Save the PDF instead.');
 }
 

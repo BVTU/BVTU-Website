@@ -466,7 +466,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
           <div class="rw-field"><label for="f-oname">Their name</label>
             <input id="f-oname" autocomplete="off"></div>
           <div class="rw-field"><label for="f-oemail">Their email</label>
-            <input id="f-oemail" type="email" inputmode="email" autocomplete="off"></div>
+            <input id="f-oemail" type="email" inputmode="email" autocomplete="off" placeholder="name@sd54.bc.ca"></div>
         </div>
         <p class="rw-sub" id="rw-pwho" hidden></p>
         <button type="button" class="rw-big solid" id="rw-psend-btn" disabled>Send to my principal</button>
@@ -618,19 +618,23 @@ function load() {
 // One saved walkthrough per device: the last one touched. Each report has its
 // own id (a.rid), so clearing one never removes another's saved copy.
 let gen = 0;                      // bumped whenever the answers are cleared
+let keepDevice = false;           // opened from a link while another report is saved here: leave that one be
 function save() {
   if (steps[cur] && steps[cur].dataset.id === 'end') return;   // finished: nothing to come back to
   if (offerResume) return;                                    // not chosen yet: leave the saved copy alone
   if (hasAnswers(a) && !a.rid) a.rid = hex(crypto.getRandomValues(new Uint8Array(8)));
   const copy = JSON.stringify({ a, cur, t: Date.now() });
-  ['localStorage', 'sessionStorage'].forEach(name => { try { const st = store(name); if (st) st.setItem(KEY, copy); } catch (e) {} });
+  (keepDevice ? ['sessionStorage'] : ['localStorage', 'sessionStorage']).forEach(name => { try { const st = store(name); if (st) st.setItem(KEY, copy); } catch (e) {} });
 }
-function forget() {          // answers only; the screen stays where it is
-  if (a.draftId) dropDraft(a.draftId);
+// keepDraft: the answers being cleared may be someone else's, left on a shared
+// device; their emailed link must go on working.
+function forget(keepDraft) {  // answers only; the screen stays where it is
+  if (a.draftId && !keepDraft) dropDraft(a.draftId);
   const mine = readJson('localStorage');
   if (!mine || !mine.a || !mine.a.rid || mine.a.rid === a.rid) dropCopy('localStorage');
   dropCopy('sessionStorage');
-  a = {}; stale(); resumeAt = 0; offerResume = false; gen++;
+  a = {}; stale(); resumeAt = 0; offerResume = false; keepDevice = false; gen++;
+  ['f-padmin', 'f-oname', 'f-oemail'].forEach(id => { document.getElementById(id).value = ''; });
   // Nothing of the report stays in the page either: the PDF, its link, the
   // review list, and every field and choice on the page.
   if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
@@ -683,7 +687,7 @@ function fill() {
 // Anywhere else: any administrator on the list, or someone the member names
 // (a.admin2 is "school:person" or "other", with a.oname and a.oemail).
 const okName = n => /^[\p{L}][\p{L} .'\u2019-]{0,59}$/u.test(String(n || '').trim());
-const okEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || '').trim());
+const okEmail = e => /^[^\s@]+@sd54\.bc\.ca$/i.test(String(e || '').trim());   // the district's, as report-email.php requires
 function listedAdmin(ref) {
   const m = /^(\d+):(\d+)$/.exec(String(ref || ''));
   const s = m ? window.BVTU_SCHOOLS[+m[1]] : null;
@@ -699,8 +703,10 @@ function principal() {
     return { mode: 'own', school: +a.school, admins: own.admins, admin: i,
              ref: i >= 0 ? a.school + ':' + i : '', name: i >= 0 ? own.admins[i] : '' };
   }
+  // a.admin2n is the name picked: if the list has changed since, the pick is dropped.
   const ref = String(a.admin2 || '');
   let name = listedAdmin(ref);
+  if (name && name !== a.admin2n) { a.admin2 = ''; name = ''; }
   if (ref === 'other') name = okName(a.oname) && okEmail(a.oemail) ? String(a.oname).trim() : '';
   return { mode: 'any', school: own ? +a.school : null, admins: [], admin: -1, ref: name ? ref : '', name };
 }
@@ -865,7 +871,7 @@ function go(dir) {
   if (dir < 0 && finished) return;
   // On the start screen with a saved walkthrough on offer, the footer button
   // is "Start over".
-  if (dir > 0 && cur === 0 && offerResume) { forget(); fill(); }
+  if (dir > 0 && cur === 0 && offerResume) { forget(true); fill(); }
   if (dir > 0 && !complete(steps[cur])) return;
   if (dir > 0 && ret !== null) { const r = ret; ret = null; show(r, 1); return; }
   let i = cur + dir;
@@ -1153,7 +1159,7 @@ document.getElementById('rw-send').addEventListener('click', () => sendPdf('me')
   });
   sel.appendChild(opt('other', 'Someone else'));
   // Who it goes to is not on the form: no need to rebuild the PDF.
-  sel.addEventListener('change', () => { a.admin2 = sel.value; save(); updatePrincipal(); });
+  sel.addEventListener('change', () => { a.admin2 = sel.value; a.admin2n = listedAdmin(sel.value); save(); updatePrincipal(); });
   [['f-oname', 'oname'], ['f-oemail', 'oemail']].forEach(([id, k]) => {
     document.getElementById(id).addEventListener('input', e => { a[k] = e.target.value; save(); updatePrincipal(); });
   });
@@ -1250,6 +1256,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.isComposing || !later.hidden) return;
   const t = e.target;
   if (!t || t.tagName !== 'INPUT' || !t.closest('.rw-step.on')) return;
+  if (steps[cur].dataset.id === 'ready') return;   // its fields lead to Send buttons, not Next
   e.preventDefault();
   if (!nextBtn.disabled && !foot.hidden) go(1);
 });
@@ -1265,6 +1272,8 @@ if (linkId !== null) {
     if (!m || !/^[a-f0-9]{32}$/.test(linkId)) throw new Error('That link could not be opened.');
     const o = await openDraft(linkId, m[1]);
     a = o.a; a.draftId = linkId;
+    const other = readJson('localStorage');
+    keepDevice = !!other && fresh(other) && hasAnswers(other.a) && other.a.rid !== a.rid;
     const i = steps.findIndex(x => x.dataset.id === o.at);
     cur = i > 0 ? i : 0;
     save();
