@@ -47,11 +47,35 @@ $f = $_FILES['pdf'] ?? null;
 if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($f['tmp_name'])) {
     reFail(422, 'The form did not arrive. Save the PDF instead.');
 }
-// The filled 6A is about 180 KB. Two megabytes is generous and still useless
-// to anyone hoping to mail something else through us.
+/*
+ * Only the 6A goes out under our name. pdf.js fills a form by appending an
+ * update to the original file, so a genuine upload is our copy of the form,
+ * byte for byte, followed by field values and their appearances. Anything
+ * else is refused: a different file, an update that adds pages, actions,
+ * links or attachments, or one that touches objects other than form fields.
+ * What someone can still send is the 6A with their own words in its boxes,
+ * which is what the page does anyway.
+ */
+function reIsFilled6A(string $pdf): bool {
+    $form = @file_get_contents(__DIR__ . '/forms/worksafebc-form-6a.pdf');
+    if ($form === false || strlen($pdf) <= strlen($form)) return false;
+    if (strncmp($pdf, $form, strlen($form)) !== 0) return false;
+    $tail = substr($pdf, strlen($form));
+    if (strlen($tail) > 512 * 1024) return false;        // a full fill appends about 28 KB
+    // Stream bodies are encrypted bytes; only the dictionaries are readable.
+    $dicts = preg_replace('/stream\r?\n.*?endstream/s', 'stream endstream', $tail);
+    if ($dicts === null) return false;
+    if (preg_match('#/(JS|JavaScript|URI|Launch|OpenAction|SubmitForm|ImportData|GoToR|GoToE|EmbeddedFile|EmbeddedFiles|FileAttachment|RichMedia|Movie|Sound|Image|Page|Pages|Catalog|AcroForm|Names|Outlines)\b#', $dicts)) return false;
+    // Every object in the update must be a field, a widget, an appearance
+    // stream, or the update's own cross-reference stream.
+    if (!preg_match_all('/\b\d+\s+\d+\s+obj\b(.*?)\bendobj\b/s', $dicts, $m)) return false;
+    foreach ($m[1] as $obj) {
+        if (!preg_match('#/Widget\b|/Kids\b|/Subtype\s*/Form\b|/Type\s*/XRef\b#', $obj)) return false;
+    }
+    return true;
+}
 if ($f['size'] < 1000 || $f['size'] > 2 * 1024 * 1024) reFail(422, 'That file is not the form.');
-$head = (string)file_get_contents($f['tmp_name'], false, null, 0, 5);
-if ($head !== '%PDF-') reFail(422, 'That file is not the form.');
+if (!reIsFilled6A((string)file_get_contents($f['tmp_name']))) reFail(422, 'That file is not the form.');
 
 if (turnstileCheck($_POST['cf-turnstile-response'] ?? '', turnstileClientIp()) === 'failed') {
     reFail(403, 'The spam check did not pass. Reload the page, or save the PDF instead.');

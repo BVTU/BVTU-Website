@@ -566,7 +566,7 @@ document.addEventListener('click', e => {
   if (set) {
     const [k, v] = set.dataset.set.split('=');
     a[k] = v; changed();
-    if (set.closest('[data-auto]')) setTimeout(() => go(1), 160);
+    if (set.closest('[data-auto]')) advanceFrom(cur);
     return;
   }
   const pick = e.target.closest('[data-pick] [data-v]');
@@ -600,7 +600,7 @@ document.addEventListener('click', e => {
       a.autowho = '';
     }
     changed();
-    if (s && ret === null) setTimeout(() => go(1), 160);
+    if (s && ret === null) advanceFrom(cur);
     else document.getElementById('rw-school-more').scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
@@ -645,6 +645,13 @@ function show(i, dir, push = true) {
   if (push) history.pushState({ i: cur, d: ((history.state && history.state.d) || 0) + 1 }, '');
   const f = s.querySelector('input:not([type=checkbox]),textarea');
   if (f && !f.value && window.matchMedia('(hover: hover)').matches) f.focus();
+}
+// An answer that moves on by itself does so once, and only from the screen it
+// was given on: a double tap must not carry past the next question.
+let autoTimer = null;
+function advanceFrom(i) {
+  clearTimeout(autoTimer);
+  autoTimer = setTimeout(() => { autoTimer = null; if (cur === i) go(1); }, 160);
 }
 function go(dir) {
   if (dir < 0 && finished) return;

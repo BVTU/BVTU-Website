@@ -11,8 +11,7 @@
  *
  * The handoff's editorial-review-notes.md is internal and is deliberately not
  * on the site. Several of its points are still open with CUPE 2145 and SD54
- * (witness-only reporting, whether a district form is also required, leave
- * coding, local safety-plan terms); where the copy hedges on those, it hedges
+ * (whether a district form is also required, leave coding, local safety-plan terms); where the copy hedges on those, it hedges
  * on purpose — do not firm it up without that confirmation.
  */
 require_once __DIR__ . '/members/auth.php';
@@ -107,7 +106,7 @@ $reportWs = 'https://www.worksafebc.com/en/claims/report-workplace-injury-illnes
         <section class="rpt-step">
           <div class="rpt-step-num">2</div>
           <h2>Complete a Form 6A</h2>
-          <p>For violence, threats, injuries or near misses that affect you, including as a witness. No visible injury needed.</p>
+          <p>For violence, threats, injuries or near misses that affect you. No visible injury needed.</p>
           <p>Give it to your employer, not WorkSafeBC.</p>
           <a class="btn btn-primary" href="report.php">Fill it in on your phone</a>
           <a class="btn btn-outline" href="<?= htmlspecialchars($form6a) ?>" target="_blank" rel="noopener">Blank form</a>
@@ -166,7 +165,7 @@ $reportWs = 'https://www.worksafebc.com/en/claims/report-workplace-injury-illnes
 
       <div class="rpt-poster">
         <a href="documents/worksafe-reporting-guide.pdf" target="_blank" rel="noopener">
-          <img src="images/worksafe-reporting-guide.jpg" width="1600" height="926" loading="lazy"
+          <img src="images/worksafe-reporting-guide.jpg" width="1600" height="927" loading="lazy"
                alt="Poster: Did you experience violence, a threat, injury or near miss? Steps for Form 6A and WorkSafeBC reporting.">
         </a>
         <div>
@@ -183,7 +182,6 @@ $reportWs = 'https://www.worksafebc.com/en/claims/report-workplace-injury-illnes
           <div class="rpt-more-body">
             <p>Under s. 4.27 of the <em>Occupational Health and Safety Regulation</em>, violence is the attempted or actual use of physical force by someone other than a worker, intended to cause injury to a worker. It includes a threatening statement or behaviour that gives a worker reasonable cause to believe they are at risk of injury, even without physical force (WorkSafeBC Policy R4.27-1).</p>
             <p>A student's age, intent, baseline behaviour or behaviour plan does not change what happened or remove the need to report its impact on you.</p>
-            <p>A witness who was not injured or affected should use the district's incident process. Ask a union representative which form to use.</p>
             <p><a href="https://www.worksafebc.com/en/law-policy/occupational-health-safety/searchable-ohs-regulation/ohs-regulation/part-04-general-conditions" target="_blank" rel="noopener">OHS Regulation ss. 4.27–4.31</a> ·
                <a href="https://www.worksafebc.com/en/law-policy/occupational-health-safety/searchable-ohs-regulation/ohs-policies/policies-part-04" target="_blank" rel="noopener">Policy R4.27-1</a></p>
           </div>

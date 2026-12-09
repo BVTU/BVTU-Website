@@ -605,7 +605,7 @@ $records = [
         'description' => 'Violence, threats, injuries and near misses at work: how to complete a WorkSafeBC Form 6A, report a claim to WorkSafeBC, and get support.',
         'content'     => 'form 6a 6a form WorkSafeBC WorkSafe BC report injury incident report violence '
                        . 'threat threatened assault assaulted hit kicked bitten hurt at work near miss '
-                       . 'witness Teleclaim claim psychological injury mental health claim PTSD trauma '
+                       . 'Teleclaim claim psychological injury mental health claim PTSD trauma '
                        . 'safety plan behaviour plan debrief',
         'url'         => $baseUrl . '/health-safety-report.php',
         'priority'    => 9,
