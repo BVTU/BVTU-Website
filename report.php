@@ -607,7 +607,7 @@ function load() {
   const legacy = !!tab && tab.t === undefined && reload;
   if (tab && !fresh(tab) && !legacy) { dropCopy('sessionStorage'); tab = null; }
   // A reload carries straight on, with this tab's own answers.
-  if (reload && tab && hasAnswers(tab.a)) { a = tab.a; cur = tab.cur || 0; keepDevice = !!tab.kd; return; }
+  if (reload && tab && !tab.ask && hasAnswers(tab.a)) { a = tab.a; cur = tab.cur || 0; keepDevice = !!tab.kd; return; }
   let s = readJson('localStorage');
   if (s && !fresh(s)) { dropCopy('localStorage'); s = null; }
   if (!s && tab && hasAnswers(tab.a)) s = tab;
@@ -615,10 +615,9 @@ function load() {
   // next person must not land in, or quietly carry on with, someone's answers.
   if (s && hasAnswers(s.a)) {
     a = s.a; resumeAt = Math.max(1, s.cur || 0); offerResume = true; cur = 0;
-    // Until they choose, the answers live only in the device copy: a reload
-    // must ask again, not take the tab copy's shortcut above.
-    if (s === tab) { try { const st = store('localStorage'); if (st) st.setItem(KEY, JSON.stringify({ a: s.a, cur: s.cur || 0, t: s.t || Date.now() })); } catch (e) {} }
-    dropCopy('sessionStorage');
+    // Until they choose, a reload must ask again, not take the shortcut above.
+    // The tab copy is marked rather than removed: it may be the only copy.
+    if (tab && hasAnswers(tab.a)) { try { const st = store('sessionStorage'); if (st) st.setItem(KEY, JSON.stringify(Object.assign({}, tab, { ask: true, t: tab.t || Date.now() }))); } catch (e) {} }
   }
 }
 // One saved walkthrough per device: the last one touched. Each report has its
