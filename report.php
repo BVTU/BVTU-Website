@@ -519,6 +519,14 @@ function save() {
 function forget() {          // answers only; the screen stays where it is
   a = {}; stale();
   try { sessionStorage.removeItem(KEY); } catch (e) {}
+  // Nothing of the report stays in the page either: the PDF, its link, the
+  // review list, and every field and choice on the page.
+  if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
+  const dl = document.getElementById('rw-dl');
+  dl.removeAttribute('href'); dl.removeAttribute('download'); dl.textContent = 'Save the PDF';
+  document.getElementById('rw-share').hidden = true;
+  document.getElementById('rw-review').textContent = '';
+  fill();                       // with no answers, this empties every field and choice
 }
 function wipe() { forget(); cur = 0; }
 // Any change to an answer makes an already-built PDF wrong.

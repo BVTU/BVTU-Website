@@ -1,0 +1,302 @@
+<?php
+declare(strict_types=1);
+/*
+ * inc/pdf6a-check.php: is this upload our Form 6A with answers filled in, and
+ * nothing else?
+ *
+ * report-email.php sends a PDF to any address the visitor types, from the
+ * union's account. It must only ever send the 6A. The page fills the form with
+ * pdf.js, which appends one incremental update to the original file. So a
+ * genuine upload is:
+ *
+ *   1. forms/worksafebc-form-6a.pdf, byte for byte, then
+ *   2. new versions of the form's own field objects (same ids, same positions
+ *      on the page, form-field keys only), then
+ *   3. new appearance streams those fields point to, then
+ *   4. one cross-reference stream that chains to the original, names the same
+ *      catalog, and lists exactly the objects in the update at their real
+ *      offsets.
+ *
+ * This file reads the update token by token (names with #xx escapes are
+ * decoded before any comparison) and accepts only that shape. It does not
+ * search for bad words; it checks the whole structure against what a fill
+ * produces. Anything it does not understand is a rejection.
+ *
+ * What a caller can still do: put their own words, or their own drawing, in
+ * the 6A's own boxes. That is the same as filling the form by hand.
+ *
+ * forms/worksafebc-form-6a.fields.json holds the form's field objects and each
+ * widget's rectangle, read from the PDF with pdf.js (a fill of every field,
+ * then each updated object that is not a widget is a field parent). It
+ * belongs to that exact PDF, whose sha1 it records: replace both together.
+ */
+
+final class Pdf6aParser {
+    /** @var string */ private $s;
+    /** @var int */ public $i = 0;
+    public function __construct(string $s, int $start = 0) { $this->s = $s; $this->i = $start; }
+
+    public function eof(): bool { $this->ws(); return $this->i >= strlen($this->s); }
+
+    /** Whitespace only. A comment anywhere but the final %%EOF is refused. */
+    public function ws(): void {
+        $n = strlen($this->s);
+        while ($this->i < $n && strpos("\x00\t\n\x0c\r ", $this->s[$this->i]) !== false) $this->i++;
+    }
+    public function peekWord(string $w): bool {
+        $this->ws();
+        if (substr($this->s, $this->i, strlen($w)) !== $w) return false;
+        $next = $this->s[$this->i + strlen($w)] ?? ' ';
+        return !ctype_alnum($next);
+    }
+    public function word(string $w): void {
+        if (!$this->peekWord($w)) throw new RuntimeException("expected $w at {$this->i}");
+        $this->i += strlen($w);
+    }
+    public function int(): int {
+        $this->ws();
+        if (!preg_match('/\G\d{1,10}/', $this->s, $m, 0, $this->i)) throw new RuntimeException("expected integer at {$this->i}");
+        $this->i += strlen($m[0]);
+        return (int)$m[0];
+    }
+
+    /** One value: ['dict', [k => v]], ['array', [...]], ['ref', n], ['name', s], ['num', s], ['str'], ['bool'], ['null']. */
+    public function value(int $depth = 0): array {
+        if ($depth > 20) throw new RuntimeException('too deep');
+        $this->ws();
+        $s = $this->s; $n = strlen($s);
+        if ($this->i >= $n) throw new RuntimeException('unexpected end');
+        $c = $s[$this->i];
+        if ($c === '<' && ($s[$this->i + 1] ?? '') === '<') {
+            $this->i += 2; $d = [];
+            while (true) {
+                $this->ws();
+                if (substr($s, $this->i, 2) === '>>') { $this->i += 2; return ['dict', $d]; }
+                $k = $this->value($depth + 1);
+                if ($k[0] !== 'name') throw new RuntimeException("dict key not a name at {$this->i}");
+                if (array_key_exists($k[1], $d)) throw new RuntimeException('duplicate key ' . $k[1]);
+                $d[$k[1]] = $this->value($depth + 1);
+            }
+        }
+        if ($c === '[') {
+            $this->i++; $a = [];
+            while (true) {
+                $this->ws();
+                if (($s[$this->i] ?? '') === ']') { $this->i++; return ['array', $a]; }
+                $a[] = $this->value($depth + 1);
+            }
+        }
+        if ($c === '(') {
+            $this->i++; $lvl = 1;
+            while ($this->i < $n) {
+                $ch = $s[$this->i++];
+                if ($ch === '\\') { $this->i++; continue; }
+                if ($ch === '(') $lvl++;
+                elseif ($ch === ')' && --$lvl === 0) return ['str'];
+            }
+            throw new RuntimeException('unterminated string');
+        }
+        if ($c === '<') {
+            if (!preg_match('/\G<[0-9A-Fa-f\s]*>/', $s, $m, 0, $this->i)) throw new RuntimeException('bad hex string');
+            $this->i += strlen($m[0]);
+            return ['str'];
+        }
+        if ($c === '/') {
+            if (!preg_match('/\G\/([^\x00\t\n\x0c\r \/<>\[\]()%{}]*)/', $s, $m, 0, $this->i)) throw new RuntimeException('bad name');
+            $this->i += strlen($m[0]);
+            $name = preg_replace_callback('/#([0-9A-Fa-f]{2})/', function ($h) { return chr(hexdec($h[1])); }, $m[1]);
+            if (strpos($name, '#') !== false) throw new RuntimeException('bad name escape');
+            return ['name', $name];
+        }
+        if (preg_match('/\G(\d+)\s+(\d+)\s+R(?![A-Za-z0-9])/', $s, $m, 0, $this->i)) {
+            $this->i += strlen($m[0]);
+            if ($m[2] !== '0') throw new RuntimeException('non-zero generation');
+            return ['ref', (int)$m[1]];
+        }
+        if (preg_match('/\G[+-]?(\d+\.?\d*|\.\d+)/', $s, $m, 0, $this->i)) {
+            $this->i += strlen($m[0]);
+            return ['num', $m[0]];
+        }
+        foreach (['true' => 'bool', 'false' => 'bool', 'null' => 'null'] as $w => $t) {
+            if ($this->peekWord($w)) { $this->i += strlen($w); return [$t]; }
+        }
+        throw new RuntimeException("unexpected byte at {$this->i}");
+    }
+
+    /** Raw stream bytes after a stream dictionary with a direct /Length. */
+    public function streamBody(array $dict): string {
+        $len = $dict['Length'] ?? null;
+        if (!$len || $len[0] !== 'num' || !ctype_digit($len[1])) throw new RuntimeException('stream length must be direct');
+        $this->word('stream');
+        if (substr($this->s, $this->i, 2) === "\r\n") $this->i += 2;
+        elseif (($this->s[$this->i] ?? '') === "\n") $this->i += 1;
+        else throw new RuntimeException('bad stream start');
+        $body = substr($this->s, $this->i, (int)$len[1]);
+        if (strlen($body) !== (int)$len[1]) throw new RuntimeException('short stream');
+        $this->i += (int)$len[1];
+        $this->word('endstream');
+        return $body;
+    }
+}
+
+/** The form's field ids and widget rectangles, from the .fields.json beside it. */
+function pdf6aFields(string $formPath): ?array {
+    $j = @file_get_contents(preg_replace('/\.pdf$/', '.fields.json', $formPath));
+    $d = $j === false ? null : json_decode($j, true);
+    return is_array($d) && isset($d['widgets'], $d['parents']) ? $d : null;
+}
+
+/** Every reference anywhere in a value. */
+function pdf6aRefs(array $v): array {
+    if ($v[0] === 'ref') return [$v[1]];
+    if ($v[0] === 'dict' || $v[0] === 'array') {
+        $out = [];
+        foreach ($v[1] as $x) $out = array_merge($out, pdf6aRefs($x));
+        return $out;
+    }
+    return [];
+}
+
+function pdf6aName(?array $v): ?string { return $v && $v[0] === 'name' ? $v[1] : null; }
+
+/**
+ * Parse the original form's last cross-reference stream: its offset, /Size,
+ * and the /Root, /Info and /Encrypt it names.
+ */
+function pdf6aOriginal(string $form): array {
+    if (!preg_match('/startxref\s+(\d+)\s+%%EOF\s*$/', $form, $m)) throw new RuntimeException('form has no startxref');
+    $p = new Pdf6aParser($form, (int)$m[1]);
+    $p->int(); $p->int(); $p->word('obj');
+    $d = $p->value();
+    if ($d[0] !== 'dict' || pdf6aName($d[1]['Type'] ?? null) !== 'XRef') throw new RuntimeException('form xref not a stream');
+    $ref = function ($k) use ($d) { $v = $d[1][$k] ?? null; return $v && $v[0] === 'ref' ? $v[1] : null; };
+    return ['startxref' => (int)$m[1], 'size' => (int)$d[1]['Size'][1],
+            'root' => $ref('Root'), 'info' => $ref('Info'), 'encrypt' => $ref('Encrypt')];
+}
+
+/** True only for the 6A with field values appended, as pdf.js writes it. */
+function pdf6aIsFilledForm(string $pdf, string $formPath): bool {
+    try {
+        $form = @file_get_contents($formPath);
+        $fields = pdf6aFields($formPath);
+        if ($form === false || !$fields) return false;
+        $flen = strlen($form);
+        if (strlen($pdf) <= $flen || strlen($pdf) - $flen > 512 * 1024) return false;
+        if (strncmp($pdf, $form, $flen) !== 0) return false;
+        $orig = pdf6aOriginal($form);
+        $size = $orig['size'];
+
+        // Read the whole update: objects, then startxref, then %%EOF, nothing else.
+        $p = new Pdf6aParser($pdf, $flen);
+        $objs = [];                                     // num => ['at' => offset, 'dict' => [...], 'stream' => bytes|null]
+        $startxref = null;
+        while (true) {
+            $p->ws();
+            if ($p->peekWord('startxref')) {
+                $p->word('startxref');
+                $startxref = $p->int();
+                $p->ws();
+                $rest = substr($pdf, $p->i);
+                if (!preg_match('/^%%EOF[\r\n]*$/', $rest)) return false;
+                break;
+            }
+            $at = $p->i;
+            $num = $p->int();
+            if ($p->int() !== 0) return false;
+            $p->word('obj');
+            $d = $p->value();
+            if ($d[0] !== 'dict' || isset($objs[$num])) return false;
+            $body = null;
+            if ($p->peekWord('stream')) $body = $p->streamBody($d[1]);
+            $p->word('endobj');
+            $objs[$num] = ['at' => $at, 'dict' => $d[1], 'stream' => $body];
+        }
+
+        // The cross-reference stream: the last object, chaining to the original.
+        $xnum = array_key_last($objs);
+        $x = $objs[$xnum] ?? null;
+        if (!$x || $x['stream'] === null || $startxref !== $x['at']) return false;
+        $xd = $x['dict'];
+        if (pdf6aName($xd['Type'] ?? null) !== 'XRef') return false;
+        $refOf = function ($k) use ($xd) { $v = $xd[$k] ?? null; return $v && $v[0] === 'ref' ? $v[1] : null; };
+        if ((int)($xd['Prev'][1] ?? -1) !== $orig['startxref']) return false;
+        if ($refOf('Root') !== $orig['root'] || $refOf('Encrypt') !== $orig['encrypt'] || $refOf('Info') !== $orig['info']) return false;
+        foreach (array_keys($xd) as $k) {
+            if (!in_array($k, ['Type', 'Size', 'Index', 'W', 'Prev', 'Root', 'Info', 'Encrypt', 'ID', 'Filter', 'Length'], true)) return false;
+        }
+        $filter = $xd['Filter'] ?? null;
+        if ($filter && pdf6aName($filter) !== 'FlateDecode') return false;
+        $data = $filter ? @gzuncompress($x['stream']) : $x['stream'];
+        if ($data === false) return false;
+        $w = array_map(function ($v) { return (int)$v[1]; }, $xd['W'][1] ?? []);
+        if (count($w) !== 3 || $w[0] > 1 || $w[1] < 1 || $w[1] > 4 || $w[2] > 2) return false;
+        $index = array_map(function ($v) { return (int)$v[1]; }, $xd['Index'][1] ?? [0, (int)($xd['Size'][1] ?? 0)]);
+        if (count($index) % 2) return false;
+        $rowLen = array_sum($w); $pos = 0; $listed = [];
+        for ($k = 0; $k < count($index); $k += 2) {
+            for ($n = $index[$k]; $n < $index[$k] + $index[$k + 1]; $n++) {
+                $row = substr($data, $pos, $rowLen); $pos += $rowLen;
+                if (strlen($row) !== $rowLen) return false;
+                $field = function ($from, $len) use ($row) { $v = 0; for ($b = 0; $b < $len; $b++) $v = ($v << 8) | ord($row[$from + $b]); return $v; };
+                $type = $w[0] ? $field(0, $w[0]) : 1;
+                if ($type !== 1 || !isset($objs[$n]) || $field($w[0], $w[1]) !== $objs[$n]['at'] || ($w[2] && $field($w[0] + $w[1], $w[2]) !== 0)) return false;
+                $listed[$n] = true;
+            }
+        }
+        if ($pos !== strlen($data)) return false;
+        foreach (array_keys($objs) as $n) if ($n !== $xnum && !isset($listed[$n])) return false;
+        if ((int)($xd['Size'][1] ?? 0) <= max(array_keys($objs))) return false;
+
+        // New objects: appearance streams only, referenced only from /AP.
+        $appearance = [];
+        foreach ($objs as $n => $o) {
+            if ($n === $xnum || $n < $size) continue;
+            $d = $o['dict'];
+            if ($o['stream'] === null || pdf6aName($d['Subtype'] ?? null) !== 'Form') return false;
+            foreach ($d as $k => $v) {
+                if (!in_array($k, ['Type', 'Subtype', 'FormType', 'BBox', 'Matrix', 'Resources', 'Length', 'Filter'], true)) return false;
+            }
+            if (isset($d['Type']) && pdf6aName($d['Type']) !== 'XObject') return false;
+            if (isset($d['Filter']) && pdf6aName($d['Filter']) !== 'FlateDecode') return false;
+            if (isset($d['Resources'])) {
+                if ($d['Resources'][0] !== 'dict') return false;
+                foreach ($d['Resources'][1] as $k => $v) if (!in_array($k, ['Font', 'ProcSet'], true)) return false;
+            }
+            foreach (pdf6aRefs(['dict', $d]) as $r) if ($r >= $size) return false;
+            $appearance[$n] = true;
+        }
+
+        // Updated originals: the form's own fields only, same place on the page.
+        $allowed = ['Type', 'Subtype', 'Rect', 'F', 'P', 'Parent', 'Kids', 'T', 'TU', 'TM', 'FT', 'Ff',
+                    'V', 'DV', 'DA', 'Q', 'MaxLen', 'Opt', 'AP', 'AS', 'MK', 'M', 'AA', 'BS', 'Border', 'H', 'NM', 'StructParent'];
+        foreach ($objs as $n => $o) {
+            if ($n === $xnum || $n >= $size) continue;
+            $d = $o['dict'];
+            $isWidget = isset($fields['widgets'][(string)$n]);
+            if (!$isWidget && !in_array($n, $fields['parents'], true)) return false;
+            foreach ($d as $k => $v) if (!in_array($k, $allowed, true)) return false;
+            if ($o['stream'] !== null) return false;
+            if ($isWidget) {
+                if (pdf6aName($d['Subtype'] ?? null) !== 'Widget') return false;
+                $rect = $d['Rect'] ?? null;
+                if (!$rect || $rect[0] !== 'array' || count($rect[1]) !== 4) return false;
+                $want = $fields['widgets'][(string)$n];
+                $got = array_map(function ($v) { return (float)$v[1]; }, $rect[1]);
+                $got = [min($got[0], $got[2]), min($got[1], $got[3]), max($got[0], $got[2]), max($got[1], $got[3])];
+                for ($c = 0; $c < 4; $c++) if (abs($got[$c] - $want[$c]) > 0.05) return false;
+            } elseif (isset($d['Rect']) || isset($d['AP'])) {
+                return false;
+            }
+            // A new object may be reached only as an appearance.
+            foreach ($d as $k => $v) {
+                foreach (pdf6aRefs($v) as $r) {
+                    if ($r < $size) continue;
+                    if ($k !== 'AP' || !isset($appearance[$r])) return false;
+                }
+            }
+        }
+        return true;
+    } catch (Throwable $e) {
+        return false;
+    }
+}
