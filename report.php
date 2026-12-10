@@ -209,23 +209,10 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       <div class="rw-note">A 6A records what happened. It does not start a claim.</div>
     </section>
 
-    <section class="rw-step" data-id="offer" data-auto>
-      <h1>Want help filling it in now?</h1>
-      <p class="rw-sub">About five minutes. We'll fill in your school's details.</p>
-      <div class="rw-choices">
-        <button type="button" class="rw-choice" data-set="fill=yes">Yes, help me fill it in</button>
-        <button type="button" class="rw-choice" data-set="fill=no">No, I'll do it later</button>
-      </div>
-    </section>
 
-    <section class="rw-step" data-id="blank" data-if="fill=no">
-      <h1>Get the form</h1>
-      <p>Fill it in, sign it here, and give it to your principal.</p>
-      <a class="rw-big line" href="forms/worksafebc-form-6a.pdf" target="_blank" rel="noopener">Open Form 6A</a>
-    </section>
 
     <!-- ── Form 6A ───────────────────────────────────────────────────── -->
-    <section class="rw-step" data-id="school" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="school" data-form>
       <h1>Where do you work?</h1>
       <div class="rw-choices" id="rw-schools">
         <?php foreach ($schools as $i => $s): ?>
@@ -243,7 +230,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       </div>
     </section>
 
-    <section class="rw-step" data-id="name" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="name" data-form>
       <h1>Your name</h1>
       <div class="rw-field"><label for="f-first">Legal first name</label>
         <input id="f-first" name="first" autocomplete="given-name" data-req></div>
@@ -255,7 +242,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       </div>
     </section>
 
-    <section class="rw-step" data-id="job" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="job" data-form>
       <h1>Your job</h1>
       <div class="rw-chips" data-chips="job">
         <button type="button" class="rw-chip">Teacher</button>
@@ -268,13 +255,13 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
         <input id="f-job" name="job" autocomplete="organization-title" data-req></div>
     </section>
 
-    <section class="rw-step" data-id="dob" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="dob" data-form>
       <h1>Your date of birth</h1>
       <div class="rw-field"><label for="f-dob">Date of birth</label>
         <input id="f-dob" name="dob" type="date" autocomplete="bday" data-req></div>
     </section>
 
-    <section class="rw-step" data-id="address" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="address" data-form>
       <h1>Your mailing address</h1>
       <div class="rw-field"><label for="f-addr">Mailing address</label>
         <input id="f-addr" name="addr" autocomplete="street-address" data-req></div>
@@ -282,7 +269,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
         <input id="f-phone" name="phone" type="tel" autocomplete="tel" data-req></div>
     </section>
 
-    <section class="rw-step" data-id="when" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="when" data-form>
       <h1>When did it happen?</h1>
       <div class="rw-row">
         <div class="rw-field"><label for="f-idate">Date</label>
@@ -292,7 +279,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       </div>
     </section>
 
-    <section class="rw-step" data-id="where" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="where" data-form>
       <h1>Where exactly?</h1>
       <div class="rw-chips" data-chips="spot">
         <button type="button" class="rw-chip">Classroom</button>
@@ -316,14 +303,14 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       </div>
     </section>
 
-    <section class="rw-step" data-id="how" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="how" data-form>
       <h1>What happened?</h1>
       <p class="rw-sub">What you saw and experienced, in order.</p>
       <div class="rw-field"><label for="f-how" class="sr">Describe how it happened</label>
         <textarea id="f-how" name="how" data-req></textarea></div>
     </section>
 
-    <section class="rw-step" data-id="feel" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="feel" data-form>
       <h1>Since it happened, have you noticed any of these?</h1>
       <p class="rw-sub">Tap all that fit.</p>
       <div class="rw-chips" data-multi="feel">
@@ -339,7 +326,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       </div>
     </section>
 
-    <section class="rw-step" data-id="injury" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="injury" data-form>
       <h1>How did it affect you?</h1>
       <p class="rw-sub">Your body, and anything else you've noticed.</p>
       <div class="rw-field"><label for="f-injury" class="sr">Describe the injury or effect</label>
@@ -354,7 +341,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       </div>
     </section>
 
-    <section class="rw-step" data-id="told" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="told" data-form>
       <h1>Who did you first tell?</h1>
       <div class="rw-chips" data-pick="toldrole">
         <button type="button" class="rw-chip" data-v="Supervisor">Principal / supervisor</button>
@@ -372,13 +359,13 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       </div>
     </section>
 
-    <section class="rw-step" data-id="super" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="super" data-form>
       <h1>Who was the supervisor in charge?</h1>
       <div class="rw-field"><label for="f-super">Name</label>
         <input id="f-super" name="super" autocomplete="off"></div>
     </section>
 
-    <section class="rw-step" data-id="witness" data-if="fill=yes" data-form data-auto>
+    <section class="rw-step" data-id="witness" data-form data-auto>
       <h1>Were there any witnesses?</h1>
       <div class="rw-choices two">
         <button type="button" class="rw-choice" data-set="witnesses=Yes">Yes</button>
@@ -386,7 +373,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       </div>
     </section>
 
-    <section class="rw-step" data-id="firstaid" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="firstaid" data-form>
       <h1>Did you get first aid?</h1>
       <div class="rw-choices two">
         <button type="button" class="rw-choice" data-set="firstaid=Yes">Yes</button>
@@ -400,7 +387,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       </div>
     </section>
 
-    <section class="rw-step" data-id="doctor" data-if="fill=yes" data-form data-auto>
+    <section class="rw-step" data-id="doctor" data-form data-auto>
       <h1>Have you seen a doctor, clinic or hospital about it?</h1>
       <div class="rw-choices two">
         <button type="button" class="rw-choice" data-set="doctor=Yes">Yes</button>
@@ -408,7 +395,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       </div>
     </section>
 
-    <section class="rw-step" data-id="prior" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="prior" data-form>
       <h1>Any recent pain or problems in that area before this?</h1>
       <div class="rw-choices two">
         <button type="button" class="rw-choice" data-set="prior=Yes">Yes</button>
@@ -420,7 +407,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       </div>
     </section>
 
-    <section class="rw-step" data-id="ppe" data-if="fill=yes" data-form data-auto>
+    <section class="rw-step" data-id="ppe" data-form data-auto>
       <h1>Were you using any protective equipment?</h1>
       <div class="rw-choices two">
         <button type="button" class="rw-choice" data-set="ppe=Yes">Yes</button>
@@ -428,7 +415,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       </div>
     </section>
 
-    <section class="rw-step" data-id="timeoff" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="timeoff" data-form>
       <h1>Have you missed, or will you miss, work after the day it happened?</h1>
       <p class="rw-sub">Not counting that day itself.</p>
       <div class="rw-choices two">
@@ -441,19 +428,19 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       </div>
     </section>
 
-    <section class="rw-step" data-id="extra" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="extra" data-form>
       <h1>Anything else?</h1>
       <p class="rw-sub">Optional.</p>
       <div class="rw-field"><label for="f-extra" class="sr">Additional information</label>
         <textarea id="f-extra" name="extra"></textarea></div>
     </section>
 
-    <section class="rw-step" data-id="review" data-if="fill=yes" data-form>
+    <section class="rw-step" data-id="review" data-form>
       <h1>Check your answers</h1>
       <ul class="rw-review" id="rw-review"></ul>
     </section>
 
-    <section class="rw-step" data-id="sign" data-if="fill=yes">
+    <section class="rw-step" data-id="sign">
       <h1>Sign it</h1>
       <p class="rw-sub">With your finger or mouse.</p>
       <canvas class="rw-pad" id="rw-pad" aria-label="Signature"></canvas>
@@ -468,10 +455,8 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
         <li><span class="rw-num">2</span> Give one to your principal</li>
         <li><span class="rw-num">3</span> Send one to your union president</li>
       </ul>
-      <a class="rw-big line" id="rw-pres-bvtu" href="mailto:lp54@bctf.ca?subject=Form%206A">Email the BVTU president</a>
-      <a class="rw-big line" id="rw-pres-cupe" href="mailto:president@cupe2145.ca?subject=Form%206A">CUPE 2145 members: email your president</a>
     </section>
-    <section class="rw-step" data-id="ready" data-if="fill=yes">
+    <section class="rw-step" data-id="ready">
       <h1>Your Form 6A is ready</h1>
       <p id="rw-ready-how">Print it, sign it, and give it to your principal.</p>
       <p class="rw-err" id="rw-make-err" hidden></p>
@@ -515,12 +500,6 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       <a class="rw-big line" href="https://www.worksafebc.com/en/claims/report-workplace-injury-illness" target="_blank" rel="noopener">Report online</a>
     </section>
 
-    <section class="rw-step" data-id="refused">
-      <h1>Told they won't take your 6A?</h1>
-      <p>Keep your copy. Write down who said it, and when.</p>
-      <a class="rw-big line" href="mailto:lp54@bctf.ca?subject=6A%20not%20accepted">Contact the BVTU president</a>
-      <p class="rw-sub" style="margin-top:1rem">CUPE members: <a href="mailto:president@cupe2145.ca">president@cupe2145.ca</a></p>
-    </section>
 
     <section class="rw-step" data-id="unsafe" data-auto>
       <h1>Is the work still unsafe?</h1>
@@ -813,7 +792,7 @@ function complete(s) {
 }
 function updateNext() {
   const s = steps[cur], id = s.dataset.id;
-  const labels = { start: offerResume ? 'Start over' : 'Start', copies: a.fill === 'yes' ? 'Make my 6A' : 'Next', end: '' };
+  const labels = { start: offerResume ? 'Start over' : 'Start', copies: 'Make my 6A', end: '' };
   nextBtn.textContent = labels[id] !== undefined ? labels[id] : 'Next';
   foot.hidden = id === 'end' || (s.dataset.auto !== undefined && !complete(s));
   nextBtn.disabled = !complete(s);
@@ -827,13 +806,11 @@ function updateNext() {
   document.getElementById('rw-later-open').hidden = !(cur > 0 && cur < readyAt && !finished);
   // Share the copies: only their own president, once they have said which.
   if (id === 'copies') {
-    // Before the 6A is made: the advice, then the next screen sends it. For a
-    // blank form there is no send, so the president's email button stays.
-    const own = a.fill === 'yes', list = document.getElementById('rw-copies-list');
+    // Before the 6A is made: the advice, then the next screen sends it.
+    const list = document.getElementById('rw-copies-list');
     const items = ['Keep one for yourself',
-      !own ? 'Give one to your principal'
-        : signed() ? 'Give one to your principal: forward your email, or print it and hand it in'
-        : 'Print it, sign it, and give it to your principal',
+      signed() ? 'Give one to your principal: forward your email, or print it and hand it in'
+               : 'Print it, sign it, and give it to your principal',
       'Send one to your union president'];
     list.textContent = '';
     items.forEach((t, n) => {
@@ -841,9 +818,6 @@ function updateNext() {
       b.className = 'rw-num'; b.textContent = String(n + 1);
       li.append(b, ' ' + t); list.appendChild(li);
     });
-    const u = a.union, bv = document.getElementById('rw-pres-bvtu'), cu = document.getElementById('rw-pres-cupe');
-    bv.hidden = own || u === 'cupe'; cu.hidden = own || u === 'bvtu';
-    cu.textContent = u === 'cupe' ? 'Email the CUPE 2145 president' : 'CUPE 2145 members: email your president';
   }
   const vis = steps.filter(visible), i = vis.indexOf(s);
   const pct = Math.round((i / (vis.length - 1)) * 100) + '%';
