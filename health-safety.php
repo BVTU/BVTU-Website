@@ -43,6 +43,7 @@ $member   = $loggedIn ? getMember() : null;
       </style>
       <div class="member-page-grid">
 
+        <?php if (reportItShown()): ?>
         <a href="health-safety-report.php" class="member-page-card">
           <div class="member-page-card-icon">
             <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="12" x2="12" y2="18"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
@@ -51,6 +52,7 @@ $member   = $loggedIn ? getMember() : null;
           <p>Violence, threats, injuries or near misses — Form 6A, WorkSafeBC, and a poster for the staff room.</p>
           <div class="member-page-card-arrow">What to do →</div>
         </a>
+        <?php endif; ?>
 
         <a href="health-safety-refuse.php" class="member-page-card">
           <div class="member-page-card-icon">

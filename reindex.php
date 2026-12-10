@@ -20,6 +20,7 @@ $configPath = __DIR__ . '/members/config.php';
 if (file_exists($configPath)) {
     require_once $configPath;
 }
+require_once __DIR__ . '/inc/env.php';   // REPORT_IT_LIVE
 
 $adminKey     = defined('ALGOLIA_ADMIN_KEY') ? ALGOLIA_ADMIN_KEY : '';
 $reindexToken = defined('REINDEX_TOKEN')     ? REINDEX_TOKEN     : '';
@@ -341,6 +342,9 @@ function reindexSkipPage(string $file): bool {
         'index-offline.php', 'default.php',
         'newsletter.php',         // one issue; with no ?id= it bounces to the archive
     ];
+    // Report It, until it is launched (inc/env.php). REPORT_IT_LIVE rather than
+    // reportItShown(): the test site writes the same search index.
+    if (!REPORT_IT_LIVE && in_array($file, ['health-safety-report.php', 'report.php', 'report-email.php', 'report-draft.php'], true)) return true;
     return in_array($file, $never, true);
 }
 
@@ -811,6 +815,9 @@ $records = [
         'members_only'=> false,
     ],
 ];
+if (!REPORT_IT_LIVE) {   // Report It, until it is launched (inc/env.php)
+    $records = array_values(array_filter($records, function ($r) { return $r['objectID'] !== 'page_health-safety-report'; }));
+}
 
 /* ── Merge what was found with what was written by hand ─────────────────────
  *
@@ -973,6 +980,7 @@ $pdfRecords    = [];
 if (is_dir($publicDocsDir)) {
     foreach (new DirectoryIterator($publicDocsDir) as $f) {
         if ($f->isDot() || strtolower($f->getExtension()) !== 'pdf') continue;
+        if (!REPORT_IT_LIVE && $f->getFilename() === 'worksafe-reporting-guide.pdf') continue;   // Report It's poster, until launch
         $name   = $f->getBasename('.pdf');
         $label  = ucwords(str_replace(['-', '_'], ' ', $name));
         $key  = 'documents/' . $f->getFilename();

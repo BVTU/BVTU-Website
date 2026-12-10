@@ -32,7 +32,9 @@ $member   = $loggedIn ? getMember() : null;
       <a href="members.php" class="btn btn-primary">Member Resources</a>
       <?php // Second button because someone just hurt or threatened at work
             // should not have to know it lives under Contract & Benefits. ?>
+      <?php if (reportItShown()): ?>
       <a href="health-safety-report.php" class="btn btn-outline-white">Report an injury or incident</a>
+      <?php endif; ?>
 
     </div>
   </section>

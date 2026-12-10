@@ -151,5 +151,29 @@ function siteTestNoIndexHeader(): void {
     header('X-Robots-Tag: noindex, nofollow', true);
 }
 
+/*
+ * Report It — the walkthrough (/report, report.php, its two endpoints) and the
+ * "Report an injury or incident" page — is on the test site only until it is
+ * launched. To launch it, set REPORT_IT_LIVE to true here. Until then, on the
+ * live site, its pages answer 404 and every link to them is left out.
+ */
+if (!defined('REPORT_IT_LIVE')) define('REPORT_IT_LIVE', false);
+
+function reportItShown(): bool {
+    return REPORT_IT_LIVE || siteIsTest();
+}
+
+/** At the top of each Report It page and endpoint: not found, unless shown. */
+function reportItOr404(): void {
+    if (reportItShown()) return;
+    http_response_code(404);
+    header('Content-Type: text/html; charset=utf-8');
+    header('X-Robots-Tag: noindex', true);
+    echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+       . '<title>Page not found</title></head><body style="font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem">'
+       . '<h1>Page not found</h1><p><a href="/">Go to the BVTU home page</a></p></body></html>';
+    exit;
+}
+
 siteTestNoIndexHeader();
 siteTestBannerStart();
