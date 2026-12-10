@@ -795,6 +795,9 @@ function complete(s) {
   }
   // Physical, psychological or both: either a description or a symptom picked.
   if (s.dataset.id === 'injury') return !!(a.injury || '').trim() || feelings().length > 0;
+  // One action at a time: the ready screen moves on once the 6A is sent, or
+  // saved or shared, so it is not left behind by mistake (Next, Enter or a swipe).
+  if (s.dataset.id === 'ready') return !!(a.gotpdf || (a.sentto && a.sentto.length));
   if (s.dataset.id === 'school') return a.school !== undefined && !!(a.location || '').trim();
   if (s.dataset.id === 'where') return !!(a.spot || '').trim() && (a.site === 'school' || (a.site === 'away' && !!(a.awayaddr || '').trim()));
   return [...s.querySelectorAll('[data-req]')].every(el => (a[el.name] || '').trim() !== '');
@@ -832,9 +835,7 @@ function updateNext() {
   const pct = Math.round((i / (vis.length - 1)) * 100) + '%';
   bar.style.width = pct;
   document.getElementById('rw-pct').textContent = pct;
-  // One action at a time: on the ready screen, Next comes once they have
-  // sent it or saved it, so it is not skipped by mistake.
-  if (id === 'ready') foot.hidden = !(a.gotpdf || (a.sentto && a.sentto.length));
+  if (id === 'ready') foot.hidden = !complete(s);
 }
 function show(i, dir, push = true) {
   steps[cur].classList.remove('on');
