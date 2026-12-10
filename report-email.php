@@ -142,7 +142,9 @@ try {
               . $list . "\n"
               . "If you are hurt or have symptoms, report it to WorkSafeBC as well: 1-888-967-5377.\n\n"
               . "Bulkley Valley Teachers' Union and CUPE Local 2145";
-        $sent['me'] = siteMailWithAttachments($email, 'Form 6A', $body, $pdf);
+        // On the test site this one still reaches the address typed, so people
+        // trialling it get their (made-up) 6A; the president's goes to the test inbox.
+        $sent['me'] = siteMailWithAttachments($email, 'Form 6A', $body, $pdf, '', '', '', [], [], true);
     }
 } finally {
     if ($tmp !== false && is_file($tmp)) @unlink($tmp);

@@ -224,10 +224,16 @@ function siteMailWithAttachments(
     string $replyToName = '',
     string $fromNameOverride = '',
     array $cc = [],
-    array $bcc = []
+    array $bcc = [],
+    bool $toOnTest = false
 ): bool {
+    // $toOnTest: on the test site, deliver to $to itself rather than the test
+    // inbox. Only for a copy sent to the address the visitor just typed (Report
+    // It's own copy), so people trialling the test site get theirs. CC and BCC
+    // are redirected as ever.
     $cfg = __DIR__ . '/config.php';
     if (file_exists($cfg)) require_once $cfg;
+    $realTo = $toOnTest && siteIsTest();   // after config.php, which may set SITE_ENV
 
     $host = defined('SMTP_HOST') ? SMTP_HOST : null;
     $port = defined('SMTP_PORT') ? (int)SMTP_PORT : 587;
@@ -256,7 +262,7 @@ function siteMailWithAttachments(
         } else {
             $mail->addReplyTo($user, $fromName);
         }
-        $mail->addAddress(siteDeliveryAddress($to));
+        $mail->addAddress($realTo ? $to : siteDeliveryAddress($to));
         foreach ($cc as $addr) {
             // Redirected the same way as the To: line. bctf-forms.php CCs the
             // President, which is the very inbox this feature exists to fix.
@@ -278,7 +284,7 @@ function siteMailWithAttachments(
         $mail->isHTML(false);
         $mail->CharSet = 'UTF-8';
         // Tagged on test with the address it would really have gone to.
-        $mail->Subject = siteMailSubject($subject, $to
+        $mail->Subject = $realTo ? '[TEST] ' . $subject : siteMailSubject($subject, $to
             . ($cc  ? ' cc '  . implode(', ', $cc)  : '')
             . ($bcc ? ' bcc ' . implode(', ', $bcc) : ''));
         $mail->Body    = $body;
@@ -287,7 +293,7 @@ function siteMailWithAttachments(
         // The log is keyed on one recipient, so record the copies in the subject
         // rather than leaving them invisible.
         $logTo = $to;
-        $dest  = siteDeliveryAddress($to);
+        $dest  = $realTo ? $to : siteDeliveryAddress($to);
         if (strcasecmp($dest, $to) !== 0) $logTo .= ' -> ' . $dest;
         // false, not $isHtml: this function has no such parameter — naming one
         // raised an undefined-variable notice on every attachment email — and
