@@ -460,6 +460,17 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       <button type="button" class="rw-pad-clear" id="rw-pad-clear" hidden>Clear</button>
     </section>
 
+    <section class="rw-step" data-id="copies">
+      <p class="rw-kicker">Step 2</p>
+      <h1>Who gets a copy</h1>
+      <ul class="rw-list" id="rw-copies-list">
+        <li><span class="rw-num">1</span> Keep one for yourself</li>
+        <li><span class="rw-num">2</span> Give one to your principal</li>
+        <li><span class="rw-num">3</span> Send one to your union president</li>
+      </ul>
+      <a class="rw-big line" id="rw-pres-bvtu" href="mailto:lp54@bctf.ca?subject=Form%206A">Email the BVTU president</a>
+      <a class="rw-big line" id="rw-pres-cupe" href="mailto:president@cupe2145.ca?subject=Form%206A">CUPE 2145 members: email your president</a>
+    </section>
     <section class="rw-step" data-id="ready" data-if="fill=yes">
       <h1>Your Form 6A is ready</h1>
       <p id="rw-ready-how">Print it, sign it, and give it to your principal.</p>
@@ -493,17 +504,6 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
     </section>
 
     <!-- ── After the form ────────────────────────────────────────────── -->
-    <section class="rw-step" data-id="copies">
-      <p class="rw-kicker">Step 2</p>
-      <h1>Share the copies</h1>
-      <ul class="rw-list" id="rw-copies-list">
-        <li><span class="rw-num">1</span> Keep one for yourself</li>
-        <li><span class="rw-num">2</span> Give one to your principal</li>
-        <li><span class="rw-num">3</span> Send one to your local president</li>
-      </ul>
-      <a class="rw-big line" id="rw-pres-bvtu" href="mailto:lp54@bctf.ca?subject=Form%206A">Email the BVTU president</a>
-      <a class="rw-big line" id="rw-pres-cupe" href="mailto:president@cupe2145.ca?subject=Form%206A">CUPE 2145 members: email your president</a>
-    </section>
 
     <section class="rw-step" data-id="worksafe" data-if="hurt!=no">
       <p class="rw-kicker">Step 3</p>
@@ -813,7 +813,7 @@ function complete(s) {
 }
 function updateNext() {
   const s = steps[cur], id = s.dataset.id;
-  const labels = { start: offerResume ? 'Start over' : 'Start', sign: 'Make my 6A', end: '' };
+  const labels = { start: offerResume ? 'Start over' : 'Start', copies: a.fill === 'yes' ? 'Make my 6A' : 'Next', end: '' };
   nextBtn.textContent = labels[id] !== undefined ? labels[id] : 'Next';
   foot.hidden = id === 'end' || (s.dataset.auto !== undefined && !complete(s));
   nextBtn.disabled = !complete(s);
@@ -827,23 +827,22 @@ function updateNext() {
   document.getElementById('rw-later-open').hidden = !(cur > 0 && cur < readyAt && !finished);
   // Share the copies: only their own president, once they have said which.
   if (id === 'copies') {
-    // Only who is still to get one, numbered afresh.
-    const have = a.sentto || [], list = document.getElementById('rw-copies-list');
-    // The principal's always: it comes from the member, by forwarding their copy or by hand.
-    const left = [['me', 'Keep one for yourself'],
-                  ['principal', !signed() ? 'Print it, sign it, and give it to your principal'
-                    : have.includes('me') ? 'Forward your email to your principal, or print it and hand it in' : 'Give one to your principal'],
-                  ['president', 'Send one to your local president']]
-      .filter(([k]) => k === 'principal' || !have.includes(k));
+    // Before the 6A is made: the advice, then the next screen sends it. For a
+    // blank form there is no send, so the president's email button stays.
+    const own = a.fill === 'yes', list = document.getElementById('rw-copies-list');
+    const items = ['Keep one for yourself',
+      !own ? 'Give one to your principal'
+        : signed() ? 'Give one to your principal: forward your email, or print it and hand it in'
+        : 'Print it, sign it, and give it to your principal',
+      'Send one to your union president'];
     list.textContent = '';
-    left.forEach(([, t], n) => {
+    items.forEach((t, n) => {
       const li = document.createElement('li'), b = document.createElement('span');
       b.className = 'rw-num'; b.textContent = String(n + 1);
       li.append(b, ' ' + t); list.appendChild(li);
     });
     const u = a.union, bv = document.getElementById('rw-pres-bvtu'), cu = document.getElementById('rw-pres-cupe');
-    const presDone = have.includes('president');
-    bv.hidden = presDone || u === 'cupe'; cu.hidden = presDone || u === 'bvtu';
+    bv.hidden = own || u === 'cupe'; cu.hidden = own || u === 'bvtu';
     cu.textContent = u === 'cupe' ? 'Email the CUPE 2145 president' : 'CUPE 2145 members: email your president';
   }
   const vis = steps.filter(visible), i = vis.indexOf(s);
