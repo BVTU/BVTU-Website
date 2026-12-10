@@ -113,7 +113,15 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
               background-image: linear-gradient(transparent calc(75% - 1px), #c9d3cd calc(75% - 1px), #c9d3cd 75%, transparent 75%); }
     .rw-pad-clear { appearance: none; border: 0; background: none; color: var(--g); font: inherit; font-weight: 700; cursor: pointer; padding: .3rem 0; }
     .rw-field input:focus, .rw-field textarea:focus { outline: none; border-color: var(--g); box-shadow: 0 0 0 3px rgba(27,107,66,.15); }
+    /* Phones size date and time boxes to their own content, wider than the
+       screen on some: make them take the column's width like any other box. */
+    .rw-field input[type="date"], .rw-field input[type="time"] {
+      -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; box-sizing: border-box; min-height: 3.2rem; }
+    .rw-field input::-webkit-date-and-time-value { text-align: left; }
     .rw-row { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; }
+    .rw-row > * { min-width: 0; }
+    /* A date and a time side by side don't fit a narrow phone: stack them. */
+    @media (max-width: 400px) { .rw-row.rw-dt { grid-template-columns: 1fr; gap: 0; } }
     .rw-row-3 { grid-template-columns: 1fr 1fr 4.5rem; }
     .rw-chips { display: flex; flex-wrap: wrap; gap: .45rem; margin: .6rem 0 0; }
     .rw-chip { appearance: none; font: inherit; font-size: .95rem; font-weight: 600; border: 1.5px solid var(--line); background: #fff; color: var(--gd);
@@ -271,7 +279,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
 
     <section class="rw-step" data-id="when" data-form>
       <h1>When did it happen?</h1>
-      <div class="rw-row">
+      <div class="rw-row rw-dt">
         <div class="rw-field"><label for="f-idate">Date</label>
           <input id="f-idate" name="idate" type="date" data-req></div>
         <div class="rw-field"><label for="f-itime">Time</label>
@@ -351,7 +359,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       </div>
       <div class="rw-field"><label for="f-toldname">Their name</label>
         <input id="f-toldname" name="toldname" autocomplete="off"></div>
-      <div class="rw-row">
+      <div class="rw-row rw-dt">
         <div class="rw-field"><label for="f-tdate">Date</label>
           <input id="f-tdate" name="tdate" type="date"></div>
         <div class="rw-field"><label for="f-ttime">Time</label>
