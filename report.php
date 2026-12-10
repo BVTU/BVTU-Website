@@ -566,6 +566,14 @@ const bar = document.getElementById('rw-bar');
 
 let a = {};      // answers
 let cur = 0;     // index into steps
+// Saved positions are step ids (at). Copies saved before Dec 2026 have only
+// an index (cur) into the walkthrough as it was then, so map it through that
+// list; screens since removed land on the one that replaced them.
+const OLD_STEPS = ('start what hurt report6a offer blank school name job dob address when where how feel injury told '
+  + 'super witness firstaid doctor prior ppe timeoff extra review ready copies worksafe refused unsafe refuse end').split(' ');
+const GONE = { offer: 'school', blank: 'school', refused: 'unsafe' };
+function stepAt(id) { id = GONE[id] || id; const i = steps.findIndex(x => x.dataset.id === id); return i > 0 ? i : 0; }
+function savedPos(o) { return stepAt(typeof o.at === 'string' ? o.at : OLD_STEPS[o.cur] || ''); }
 let pdfUrl = null, pdfBlob = null;
 let rev = 0;           // bumped on every answer change; a PDF built from an older rev is thrown away
 let building = null;   // the PDF build in progress, so two taps do not start two
@@ -601,14 +609,14 @@ function load() {
   const legacy = !!tab && tab.t === undefined && reload;
   if (tab && !fresh(tab) && !legacy) { dropCopy('sessionStorage'); tab = null; }
   // A reload carries straight on, with this tab's own answers.
-  if (reload && tab && !tab.ask && hasAnswers(tab.a)) { a = tab.a; cur = tab.cur || 0; keepDevice = !!tab.kd; return; }
+  if (reload && tab && !tab.ask && hasAnswers(tab.a)) { a = tab.a; cur = savedPos(tab); keepDevice = !!tab.kd; return; }
   let s = readJson('localStorage');
   if (s && !fresh(s)) { dropCopy('localStorage'); s = null; }
   if (!s && tab && hasAnswers(tab.a)) s = tab;
   // Anything else asks first, wherever they stopped: on a shared device, the
   // next person must not land in, or quietly carry on with, someone's answers.
   if (s && hasAnswers(s.a)) {
-    a = s.a; resumeAt = Math.max(1, s.cur || 0); offerResume = true; cur = 0;
+    a = s.a; resumeAt = Math.max(1, savedPos(s)); offerResume = true; cur = 0;
     // Until they choose, a reload must ask again, not take the shortcut above.
     // The tab copy is marked rather than removed: it may be the only copy.
     if (tab && hasAnswers(tab.a)) { try { const st = store('sessionStorage'); if (st) st.setItem(KEY, JSON.stringify(Object.assign({}, tab, { ask: true, t: tab.t || Date.now() }))); } catch (e) {} }
@@ -624,7 +632,8 @@ function save() {
   if (hasAnswers(a) && !a.rid) a.rid = hex(crypto.getRandomValues(new Uint8Array(8)));
   const t = Date.now();
   // The tab copy remembers keepDevice, so a reload goes on protecting the other report.
-  const copies = { localStorage: JSON.stringify({ a, cur, t }), sessionStorage: JSON.stringify({ a, cur, t, kd: keepDevice }) };
+  const at = steps[cur].dataset.id;
+  const copies = { localStorage: JSON.stringify({ a, at, t }), sessionStorage: JSON.stringify({ a, at, t, kd: keepDevice }) };
   (keepDevice ? ['sessionStorage'] : ['localStorage', 'sessionStorage']).forEach(name => { try { const st = store(name); if (st) st.setItem(KEY, copies[name]); } catch (e) {} });
 }
 // keepDraft: the answers being cleared may be someone else's, left on a shared
@@ -843,7 +852,7 @@ function show(i, dir, push = true) {
   }
   if (s.dataset.id === 'end') { forget(); finished = true; }
   fill(); updateNext(); save();
-  if (push) history.pushState({ i: cur, d: ((history.state && history.state.d) || 0) + 1 }, '');
+  if (push) history.pushState({ at: s.dataset.id, d: ((history.state && history.state.d) || 0) + 1 }, '');
   const f = s.querySelector('input:not([type=checkbox]),textarea');
   if (f && !f.value && window.matchMedia('(hover: hover)').matches) f.focus();
 }
@@ -868,7 +877,7 @@ function go(dir) {
   // reopening a saved session there is none, and history.back() would leave.
   if (dir < 0) {
     if ((history.state && history.state.d) > 0) history.back();
-    else { show(i, -1, false); history.replaceState({ i: cur, d: 0 }, ''); }
+    else { show(i, -1, false); history.replaceState({ at: steps[cur].dataset.id, d: 0 }, ''); }
     return;
   }
   show(i, dir);
@@ -878,8 +887,9 @@ backBtn.addEventListener('click', () => go(-1));
 window.addEventListener('popstate', e => {
   // History from before the end leads into answers that no longer exist.
   if (finished) { wipe(); location.replace(location.pathname); return; }
-  const i = e.state && typeof e.state.i === 'number' ? e.state.i : 0;
-  show(i, -1, false);
+  // Entries from before Dec 2026 hold an index (i) instead of a step id.
+  const st = e.state || {};
+  show(typeof st.at === 'string' ? stepAt(st.at) : typeof st.i === 'number' ? savedPos({ cur: st.i }) : 0, -1, false);
 });
 document.getElementById('rw-again').addEventListener('click', () => { wipe(); location.reload(); });
 
@@ -1338,8 +1348,7 @@ if (linkId !== null) {
     a = o.a; a.draftId = linkId;
     const other = readJson('localStorage');
     keepDevice = !!other && fresh(other) && hasAnswers(other.a) && other.a.rid !== a.rid;
-    const i = steps.findIndex(x => x.dataset.id === o.at);
-    cur = i > 0 ? i : 0;
+    cur = stepAt(o.at);
     save();
   } catch (e) {
     load();
@@ -1351,7 +1360,7 @@ if (linkId !== null) {
   load();
 }
 if (!visible(steps[cur])) cur = 0;
-history.replaceState({ i: cur, d: 0 }, '');
+history.replaceState({ at: steps[cur].dataset.id, d: 0 }, '');
 show(cur, 1, false);
 </script>
 </body>
