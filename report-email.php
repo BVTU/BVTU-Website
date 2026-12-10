@@ -31,6 +31,7 @@
  * sensible size.
  */
 require_once __DIR__ . '/inc/env.php';
+reportItOr404();
 require_once __DIR__ . '/inc/turnstile.php';
 require_once __DIR__ . '/inc/pdf6a-check.php';
 require_once __DIR__ . '/inc/sd54-schools.php';

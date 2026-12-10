@@ -15,6 +15,7 @@
  * on purpose — do not firm it up without that confirmation.
  */
 require_once __DIR__ . '/members/auth.php';
+reportItOr404();
 $loggedIn = isLoggedIn();
 $member   = $loggedIn ? getMember() : null;
 

@@ -16,6 +16,7 @@ function hsTabs(): void {
         'health-safety-report.php' => 'Report an incident',
         'health-safety-refuse.php' => 'Refuse unsafe work',
     ];
+    if (!reportItShown()) unset($tabs['health-safety-report.php']);   // see inc/env.php
     $here = basename($_SERVER['SCRIPT_NAME'] ?? '');
     ?>
   <style>

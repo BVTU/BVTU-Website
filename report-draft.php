@@ -14,6 +14,7 @@
  * for shape and goes nowhere else.
  */
 require_once __DIR__ . '/inc/env.php';
+reportItOr404();
 require_once __DIR__ . '/inc/turnstile.php';
 require_once __DIR__ . '/inc/report-limit.php';
 require_once __DIR__ . '/inc/report-drafts.php';

@@ -40,6 +40,17 @@ function docIndexTopics(): array {
  */
 function docIndexRecords(): array {
     $s = 'documents/settlements/';
+    // Report It's poster is listed only where Report It is (inc/env.php).
+    require_once __DIR__ . '/env.php';
+    if (!reportItShown()) {
+        return array_values(array_filter(docIndexRecordsAll($s), function ($d) {
+            return ($d['guide'] ?? '') !== 'health-safety-report.php';
+        }));
+    }
+    return docIndexRecordsAll($s);
+}
+
+function docIndexRecordsAll(string $s): array {
     return [
         // ── Agreements ───────────────────────────────────────────────────────
         ['file' => 'documents/provincial-collective-agreement-2025-2029.pdf',

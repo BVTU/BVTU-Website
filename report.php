@@ -27,6 +27,7 @@
  * button back to the full guide. It is built for a phone held in one hand.
  */
 require_once __DIR__ . '/inc/env.php';
+reportItOr404();
 require_once __DIR__ . '/inc/sd54-schools.php';
 require_once __DIR__ . '/inc/turnstile.php';
 
