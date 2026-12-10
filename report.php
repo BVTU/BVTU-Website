@@ -76,6 +76,11 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
     .rw-later-box h2 { margin: 0 0 .4rem; }
     .rw-bar { flex: 1; height: 6px; background: rgba(255,255,255,.2); border-radius: 3px; overflow: hidden; }
     .rw-bar i { display: block; height: 100%; width: 0; background: #8fe0b0; transition: width .25s; }
+    .rw-pct { color: #fff; font-size: .85rem; font-weight: 700; min-width: 2.6em; text-align: right; font-variant-numeric: tabular-nums; }
+    .rw-facts { list-style: none; padding: 0; margin: 1.25rem 0 1rem; }
+    .rw-facts li { position: relative; padding: .55rem 0 .55rem 1.9rem; font-size: 1.05rem; border-top: 1px solid #e2e8e4; }
+    .rw-facts li:first-child { border-top: 0; }
+    .rw-facts li::before { content: '✓'; position: absolute; left: .2rem; top: .5rem; color: var(--g); font-weight: 800; }
 
     .rw-stage { flex: 1; padding: 1.75rem 1.25rem 1rem; overflow-y: auto; }
     .rw-step { display: none; animation: rwIn .22s ease-out; }
@@ -152,6 +157,7 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
   <header class="rw-top">
     <button type="button" id="rw-back" aria-label="Back" disabled>&#8592;</button>
     <div class="rw-bar" aria-hidden="true"><i id="rw-bar"></i></div>
+    <span class="rw-pct" id="rw-pct" aria-live="polite">0%</span>
     <button type="button" class="rw-later-open" id="rw-later-open" hidden>Finish later</button>
     <a href="health-safety-report.php" aria-label="Close" id="rw-close">&#215;</a>
   </header>
@@ -166,6 +172,11 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
       <p class="rw-kicker">BVTU &middot; Report it</p>
       <h1>Something happened at work?</h1>
       <p>Violence, a threat, an injury or a near miss. We'll go one step at a time.</p>
+      <ul class="rw-facts">
+        <li>About 10 minutes.</li>
+        <li>We don't send anything to your principal or employer.</li>
+        <li>At the end, email your Form 6A to yourself and your union president, or print it.</li>
+      </ul>
       <p class="rw-sub">Your answers stay on this device.</p>
       <p class="rw-err" id="rw-link-err" hidden></p>
       <button type="button" class="rw-big solid" id="rw-resume" hidden>Pick up where you left off</button>
@@ -584,7 +595,7 @@ let finished = false;  // reached the end: answers are gone, so no going back in
 // date: the "share the copies" step comes back.
 let edits = 0;                    // counts those changes, so a send that finishes late can tell
 function unsent() { delete a.sentto; edits++; }
-function stale() { rev++; pdfBlob = null; unsent(); }
+function stale() { rev++; pdfBlob = null; delete a.gotpdf; unsent(); }
 let ret = null;  // the review step, when editing from it
 
 const KEEP_DAYS = 7;              // on the device; drafts on the server last 14 (inc/report-drafts.php)
@@ -836,7 +847,12 @@ function updateNext() {
     cu.textContent = u === 'cupe' ? 'Email the CUPE 2145 president' : 'CUPE 2145 members: email your president';
   }
   const vis = steps.filter(visible), i = vis.indexOf(s);
-  bar.style.width = Math.round((i / (vis.length - 1)) * 100) + '%';
+  const pct = Math.round((i / (vis.length - 1)) * 100) + '%';
+  bar.style.width = pct;
+  document.getElementById('rw-pct').textContent = pct;
+  // One action at a time: on the ready screen, Next comes once they have
+  // sent it or saved it, so it is not skipped by mistake.
+  if (id === 'ready') foot.hidden = !(a.gotpdf || (a.sentto && a.sentto.length));
 }
 function show(i, dir, push = true) {
   steps[cur].classList.remove('on');
@@ -1089,13 +1105,16 @@ async function buildPdf() {
     err.hidden = false;
   }
 }
+// Saved or shared: they have it, so the ready screen can move on.
+function gotPdf() { a.gotpdf = true; save(); updateNext(); }
 document.getElementById('rw-dl').addEventListener('click', e => {
-  if (!pdfBlob) { e.preventDefault(); makePdf(); }
+  if (!pdfBlob) { e.preventDefault(); makePdf(); return; }
+  gotPdf();
 });
 document.getElementById('rw-share').addEventListener('click', async () => {
   if (!pdfBlob) return;
   const dl = document.getElementById('rw-dl');
-  try { await navigator.share({ files: [new File([pdfBlob], dl.download, { type: 'application/pdf' })], title: 'Form 6A' }); } catch (e) {}
+  try { await navigator.share({ files: [new File([pdfBlob], dl.download, { type: 'application/pdf' })], title: 'Form 6A' }); gotPdf(); } catch (e) {}
 });
 async function sendPdf() {
   const btn = document.getElementById('rw-send'), ok = document.getElementById('rw-sent'), bad = document.getElementById('rw-send-err');
@@ -1127,7 +1146,7 @@ async function sendPdf() {
       const label = k => k === 'me' ? 'you' : 'the ' + L.u.president;
       // Remember who has it, if nothing changed meanwhile: the "share the
       // copies" step then lists only what is left.
-      if (edits === sentAt) { a.sentto = Array.from(new Set((a.sentto || []).concat(got))); save(); }
+      if (edits === sentAt) { a.sentto = Array.from(new Set((a.sentto || []).concat(got))); save(); updateNext(); }
       ok.textContent = 'Sent to ' + got.map(label).join(', ') + '.'; ok.hidden = false;
       if (missed.length) { bad.textContent = 'Not sent to ' + missed.map(label).join(', ') + '. Save the PDF for them.'; bad.hidden = false; }
     } else { bad.textContent = j.error || 'It could not be sent. Save the PDF instead.'; bad.hidden = false; }
