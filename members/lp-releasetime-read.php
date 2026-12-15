@@ -49,6 +49,9 @@ function lpRtReadInvoice(int $id, int $year): array {
         return $out;
     }
 
+    // Up to minutes on the API; nothing after this writes to the session
+    // (results go back in the redirect URL), so other pages need not wait.
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
     $read = cgReadInvoiceFile($path, $mime);
     if (isset($read['error'])) { $out['error'] = $read['error']; return $out; }
 
