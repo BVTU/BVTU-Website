@@ -143,29 +143,48 @@ function lpRtReadInvoice(int $id, int $year): array {
      * date with one line whose Absent Employee is blank ("N/A" — the
      * district prints that when the release covers no one's class) is that
      * day's line. A different person's name is never taken. */
-    foreach ($entries as $e) {
-        if ((int)$e['invoice_id'] !== $id) continue;
-        $best = null; $bestScore = 0; $tie = false; $onDate = []; 
+    $mine  = array_values(array_filter($entries, fn($e) => (int)$e['invoice_id'] === $id));
+    $score = [];   // [entry index][line key] => name score, same date only
+    foreach ($mine as $i => $e) {
         foreach ($lines as $k => $l) {
-            if ($l['date'] !== (string)$e['release_date'] || isset($used[$k])) continue;
-            $onDate[] = $k;
-            [$score] = cgInvNameScore($l['name'], (string)$e['member_name']);
-            if ($score > $bestScore) { $best = $k; $bestScore = $score; $tie = false; }
-            elseif ($score === $bestScore && $score > 0) { $tie = true; }
+            if ($l['date'] === (string)$e['release_date']) {
+                [$score[$i][$k]] = cgInvNameScore($l['name'], (string)$e['member_name']);
+            }
         }
-        $pick = null;
-        if ($best !== null && $bestScore >= 2 && !$tie) {
-            $pick = $best;
-        } elseif (count($onDate) === 1
-                  && lpRtNoName($lines[$onDate[0]]['name'])) {
-            $pick = $onDate[0];
+    }
+    $pickOf = [];
+    // Identical names first, so a near one can never take another's line.
+    foreach ($mine as $i => $e) {
+        $c = array_keys(array_filter($score[$i] ?? [], fn($v) => $v === 3));
+        $c = array_values(array_filter($c, fn($k) => !isset($used[$k])));
+        if (count($c) === 1) { $pickOf[$i] = $c[0]; $used[$c[0]] = true; }
+    }
+    // Then a near spelling, only when it fits one line and that line fits
+    // no other day still open.
+    foreach ($mine as $i => $e) {
+        if (isset($pickOf[$i])) continue;
+        $c = array_values(array_filter(array_keys(array_filter($score[$i] ?? [], fn($v) => $v === 2)),
+                                       fn($k) => !isset($used[$k])));
+        if (count($c) !== 1) continue;
+        foreach ($mine as $j => $o) {
+            if ($j !== $i && !isset($pickOf[$j]) && ($score[$j][$c[0]] ?? 0) >= 2) continue 2;
         }
-        if ($pick === null) {
+        $pickOf[$i] = $c[0]; $used[$c[0]] = true;
+    }
+    // Last, a date whose only line names nobody at all.
+    foreach ($mine as $i => $e) {
+        if (isset($pickOf[$i])) continue;
+        $c = array_keys($score[$i] ?? []);
+        if (count($c) === 1 && !isset($used[$c[0]]) && lpRtNoName($lines[$c[0]]['name'])) {
+            $pickOf[$i] = $c[0]; $used[$c[0]] = true;
+        }
+    }
+    foreach ($mine as $i => $e) {
+        if (!isset($pickOf[$i])) {
             $notFound[] = $e['member_name'] . ' (' . date('M j', strtotime((string)$e['release_date'])) . ')';
             continue;
         }
-        $used[$pick] = true;
-        $apply($e, $lines[$pick], $labelOf($lines[$pick]));
+        $apply($e, $lines[$pickOf[$i]], $labelOf($lines[$pickOf[$i]]));
     }
 
     // Then every other line, against days on no invoice: the same name only.
