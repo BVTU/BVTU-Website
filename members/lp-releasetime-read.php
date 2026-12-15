@@ -342,16 +342,23 @@ function lpRtImportUpload(string $saved, string $origName, int $year, string $by
     $path = LP_RT_DIR . basename($saved);
     $mime = is_file($path) ? (string)@mime_content_type($path) : '';
     $drop = function () use ($path, $saved) { if (!lpRtFileInUse($saved)) @unlink($path); };
-    if (!in_array($mime, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
-        $drop();
-        $out['error'] = 'That file can\'t be read — upload the invoice as a PDF, or a JPEG or PNG photo.';
+    /* A file the reader can't take (an iPhone HEIC, the API down) is still
+     * the invoice: kept unnumbered, to be filled in by hand with Edit. */
+    $manual = function (string $why) use ($saved, $origName, $year, $by, &$out) {
+        $id = lpRtAddInvoice($year, '', '', null, '', $by);
+        lpRtSetInvoiceFile($id, $saved, $origName);
+        $out['error'] = $why . ' The file is saved as invoice #' . $id
+                      . ' — use Edit to add its number, date and cost.';
         return $out;
+    };
+    if (!in_array($mime, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
+        return $manual('This file can\'t be read automatically — only PDFs and JPEG or PNG photos.');
     }
 
     if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
     $read = cgReadInvoiceFile($path, $mime);
-    if (isset($read['error'])) { $drop(); $out['error'] = $read['error']; return $out; }
-    if (!$read['invoices']) { $drop(); $out['error'] = 'No invoice could be found in that file.'; return $out; }
+    if (isset($read['error'])) return $manual($read['error']);
+    if (!$read['invoices']) return $manual('No invoice could be found in that file.');
 
     $said = []; $notHere = [];
     foreach ($read['invoices'] as $r) {
