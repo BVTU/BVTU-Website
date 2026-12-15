@@ -2368,6 +2368,9 @@ $totalDaysApproved = $personDays['approved'];
             <?php foreach ($iv['adjustments'] as $adj): ?>
               <span class="cg-inv-adj">less $<?= number_format((float)$adj['amount'], 2) ?> for <?= htmlspecialchars((string)$adj['label']) ?> — not applied</span>
             <?php endforeach; ?>
+            <?php foreach ($iv['unsplit'] ?? [] as $us): ?>
+              <span class="cg-inv-adj"><?= htmlspecialchars($us) ?> — not matched</span>
+            <?php endforeach; ?>
           </div>
         <?php endforeach; ?>
       </div>
