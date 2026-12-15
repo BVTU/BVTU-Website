@@ -99,7 +99,7 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
 
     // One cost per person per date: a day split between two TTOCs is two
     // absences on the sheet and one day in the log.
-    $lines = []; $shared = [];
+    $lines = []; $shared = []; $unresolved = [];
     foreach ((array)$found['absences'] as $a) {
         $d = (string)($a['date'] ?? '');
         $n = trim((string)($a['absent_employee'] ?? ''));
@@ -123,6 +123,7 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
             $label = $n . ': ' . implode(' and ', array_map(fn($x) => date('M j', strtotime($x)), $dates));
             if (count($units) !== count($dates) || min($units) <= 0) {
                 $shared[] = $label . ' share ' . rtMoney($total) . ' that could not be split by date';
+                foreach ($dates as $x) $unresolved[$x . '|' . cgInvNameKey($n)] = ['date' => $x, 'name' => $n];
                 continue;
             }
             // Cents: each date's share rounded down, the leftover cents
@@ -141,6 +142,9 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
         }
     }
     if ($shared) $notes[] = ucfirst(implode('; ', $shared)) . '.';
+    // A person-date with part of its cost unsplit is not costed from the
+    // rest: that would save a partial figure as the whole day.
+    foreach (array_keys($unresolved) as $k) unset($lines[$k]);
     if (!$lines) {
         $out['error'] = $shared
             ? ucfirst(implode('; ', $shared)) . '. Enter the costs by hand.'
@@ -357,6 +361,15 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
     // Days in the log held back only for a person to check: the invoice is
     // theirs, so it is kept and can be read again once a name is fixed.
     $out['held'] = (bool)($near || $twice);
+    // An unsplit shared subtotal for someone in this log: the invoice is
+    // theirs, kept for the cost to be entered by hand.
+    foreach ($unresolved as $u) {
+        foreach ($entries as $e) {
+            if ((string)$e['release_date'] !== $u['date']) continue;
+            [$sc] = cgInvNameScore($u['name'], (string)$e['member_name']);
+            if ($sc >= 2) { $out['held'] = true; break 2; }
+        }
+    }
     $out['on_other'] = $onOther;
     return $out;
 }
