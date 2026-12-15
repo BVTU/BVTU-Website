@@ -52,6 +52,13 @@ function lpRtReadInvoice(int $id, int $year): array {
     $read = cgReadInvoiceFile($path, $mime);
     if (isset($read['error'])) { $out['error'] = $read['error']; return $out; }
 
+    // Reading takes a while and the session lock is released for it, so the
+    // invoice is read again, and every write below fills only what is still
+    // blank — an edit made meanwhile stands.
+    $inv = lpRtInvoice($id);
+    if (!$inv || (int)$inv['year'] !== $year) { $out['error'] = 'That invoice was removed while it was being read.'; return $out; }
+    $db = getDB();
+
     // The invoice in the file with this number; or, the file holding only
     // one, that one.
     $want  = lpRtInvNumKey((string)$inv['invoice_number']);
@@ -114,13 +121,17 @@ function lpRtReadInvoice(int $id, int $year): array {
         $eid = (int)$best['id'];
         $taken[$eid] = true;
 
-        if (!$best['invoice_id']) { lpRtSetEntryInvoice($eid, $id); $attached++; }
+        if (!$best['invoice_id']) {
+            $q = $db->prepare("UPDATE lp_rt_entries SET invoice_id=? WHERE id=? AND invoice_id IS NULL");
+            $q->execute([$id, $eid]);
+            if ($q->rowCount()) $attached++;
+        }
         $cost = round($l['cost'], 2);
         $matchedSum += $cost; $matchedAny = true;
-        if ($best['cost'] === null) {
-            lpRtUpdateEntry($eid, (string)$best['release_date'], (string)$best['member_name'],
-                            (float)$best['days'], (string)$best['reason'], $cost);
-            $costed++;
+        if ($best['cost'] === null && lpRtHasCost()) {
+            $q = $db->prepare("UPDATE lp_rt_entries SET cost=? WHERE id=? AND cost IS NULL");
+            $q->execute([$cost, $eid]);
+            if ($q->rowCount()) $costed++;
         } elseif (abs((float)$best['cost'] - $cost) >= 0.01) {
             $differ[] = $label . ' reads ' . rtMoney($cost) . ', ' . rtMoney($best['cost']) . ' is recorded';
         }
@@ -144,11 +155,13 @@ function lpRtReadInvoice(int $id, int $year): array {
         if ((int)$e['invoice_id'] === $id && !isset($taken[(int)$e['id']])) $missing++;
     }
     $newCost = $inv['total_cost'] === null && $matchedAny && !$adj && !$missing;
-    if (($newDate && rtIsoDate($date)) || $newCost) {
-        lpRtUpdateInvoice($id, (string)$inv['invoice_number'],
-            $newDate && rtIsoDate($date) ? $date : (string)($inv['invoice_date'] ?? ''),
-            $newCost ? round($matchedSum, 2) : $inv['total_cost'],
-            (string)$inv['notes']);
+    if ($newDate && rtIsoDate($date)) {
+        $db->prepare("UPDATE lp_rt_invoices SET invoice_date=? WHERE id=? AND invoice_date IS NULL")
+           ->execute([$date, $id]);
+    }
+    if ($newCost) {
+        $db->prepare("UPDATE lp_rt_invoices SET total_cost=? WHERE id=? AND total_cost IS NULL")
+           ->execute([round($matchedSum, 2), $id]);
     }
     if ($missing && $inv['total_cost'] === null && $matchedAny) {
         $notes[] = $missing . ' ' . ($missing === 1 ? 'day' : 'days') . ' on this invoice '
