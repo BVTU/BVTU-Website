@@ -25,13 +25,6 @@
 require_once __DIR__ . '/lp-releasetime-db.php';
 require_once __DIR__ . '/collab-invoice-read.php';
 
-/** "INV-0647" and "647" are the same invoice number. */
-function lpRtInvNumKey(string $n): string {
-    $n = strtolower(trim($n));
-    $digits = preg_replace('/\D+/', '', $n);
-    return $digits !== '' ? ltrim($digits, '0') : $n;
-}
-
 /** The same name spelled a little differently: at most two letters apart. */
 function lpRtSpellingVariant(string $a, string $b): bool {
     $a = cgInvNameKey($a); $b = cgInvNameKey($b);
@@ -365,10 +358,7 @@ function lpRtImportUpload(string $saved, string $origName, int $year, string $by
         $num = trim((string)($r['invoice_number'] ?? ''));
         if ($num === '') { $notHere[] = 'an invoice with no number'; continue; }
         // "INV-0647" on the scan is the 647 typed on a day.
-        $id = 0;
-        foreach (lpRtInvoices($year) as $have) {
-            if (lpRtInvNumKey((string)$have['invoice_number']) === lpRtInvNumKey($num)) { $id = (int)$have['id']; break; }
-        }
+        $id = lpRtFindInvoice($year, $num);
         $created = !$id;
         if ($created) {
             $d  = (string)($r['invoice_date'] ?? '');

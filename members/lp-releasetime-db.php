@@ -319,16 +319,26 @@ function lpRtInvoiceForNumber(int $year, string $number, string $by): int {
         ?: lpRtAddInvoice($year, mb_substr(trim($number), 0, 100), '', null, '', $by);
 }
 
-/** The year's first invoice with this number, or 0. */
+/** "INV-0647", "#647" and "647" are the same invoice number; "647A" and
+ *  "647B" are not. A leading prefix, spacing, dashes and leading zeros go. */
+function lpRtInvNumKey(string $n): string {
+    $n = strtolower(trim($n));
+    $k = preg_replace('/^[a-z#.:\s-]*(?=\d)/', '', $n);
+    $k = ltrim(preg_replace('/[\s-]+/', '', $k), '0');
+    return $k !== '' ? $k : $n;
+}
+
+/** The year's first invoice with this number, or 0 — "INV-0647" and "647"
+ *  being one number, wherever it was typed or read. */
 function lpRtFindInvoice(int $year, string $number): int {
     lpRtEnsureTables();
-    $number = mb_strtolower(mb_substr(trim($number), 0, 100));
+    $number = lpRtInvNumKey(mb_substr($number, 0, 100));
     // Compared in PHP: LOWER() on a column against a bound parameter can fail
     // on a collation mismatch, after the day itself has already been saved.
     $s = getDB()->prepare("SELECT id, invoice_number FROM lp_rt_invoices WHERE year=? ORDER BY id");
     $s->execute([$year]);
     foreach ($s->fetchAll() as $r) {
-        if (mb_strtolower(trim((string)$r['invoice_number'])) === $number) return (int)$r['id'];
+        if (lpRtInvNumKey((string)$r['invoice_number']) === $number) return (int)$r['id'];
     }
     return 0;
 }
