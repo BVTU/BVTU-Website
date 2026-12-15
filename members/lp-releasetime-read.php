@@ -102,7 +102,7 @@ function lpRtReadInvoice(int $id, int $year): array {
     $entries = lpRtEntries($year);
     $taken = [];
     $costed = 0; $attached = 0; $differ = []; $unmatched = []; $onOther = []; $near = [];
-    $matchedSum = 0.0; $matchedAny = false;
+    $matchedAny = false;
     foreach ($lines as $l) {
         // The best name on that date. A surname alone (score 1) is not enough,
         // and two equally good candidates is not a match. Days already
@@ -136,7 +136,7 @@ function lpRtReadInvoice(int $id, int $year): array {
             $attached++;
         }
         $cost = round($l['cost'], 2);
-        $matchedSum += $cost; $matchedAny = true;
+        $matchedAny = true;
         if ($best['cost'] === null && lpRtHasCost()) {
             $q = $db->prepare("UPDATE lp_rt_entries SET cost=? WHERE id=? AND invoice_id=? AND cost IS NULL");
             $q->execute([$cost, $eid, $id]);
@@ -154,38 +154,61 @@ function lpRtReadInvoice(int $id, int $year): array {
         $adj[] = trim((string)($a['label'] ?? '')) . ' ' . rtMoney((float)($a['amount'] ?? 0));
     }
 
-    // The invoice's date, and its cost to this log, where still blank.
-    $date    = (string)($found['invoice_date'] ?? '');
-    $newDate = ($inv['invoice_date'] ?? '') === '' || $inv['invoice_date'] === null;
-    // And only when every day on this invoice was found on it: a partial sum
-    // saved as the invoice's cost would understate the claim.
-    $missing = 0;
-    foreach ($entries as $e) {
-        if ((int)$e['invoice_id'] === $id && !isset($taken[(int)$e['id']])) $missing++;
-    }
-    // Nor while a name differs: that day is probably on this invoice too.
-    $newCost = $inv['total_cost'] === null && $matchedAny && !$adj && !$missing && !$near;
-    if ($newDate && rtIsoDate($date)) {
+    // The invoice's date, where still blank.
+    $date = (string)($found['invoice_date'] ?? '');
+    if ((($inv['invoice_date'] ?? '') === '' || $inv['invoice_date'] === null) && rtIsoDate($date)) {
         $db->prepare("UPDATE lp_rt_invoices SET invoice_date=? WHERE id=? AND invoice_date IS NULL")
            ->execute([$date, $id]);
     }
-    if ($newCost) {
+
+    /* The invoice's cost to this log is the sum of its days' costs — never the
+     * printed total, which covers everyone released that month. Set only
+     * when that sum is trustworthy: every day on the invoice was found on it
+     * and has a cost, no name is waiting to be checked, and no adjustment
+     * changes what was paid.
+     *
+     * Kept in step on later reads: a cost that equalled what its days came to
+     * before this read was worked out from them, so it follows them. One that
+     * did not was entered by hand, and is reported rather than replaced. */
+    $missing = 0; $prevN = 0; $prevSum = 0.0; $prevAll = true;
+    foreach ($entries as $e) {
+        if ((int)$e['invoice_id'] !== $id) continue;
+        if (!isset($taken[(int)$e['id']])) $missing++;
+        $prevN++;
+        if (($e['cost'] ?? null) === null) $prevAll = false; else $prevSum += (float)$e['cost'];
+    }
+    $nowN = 0; $nowSum = 0.0; $nowAll = lpRtHasCost();
+    if ($nowAll) {
+        $q = $db->prepare("SELECT cost FROM lp_rt_entries WHERE invoice_id=? AND year=?");
+        $q->execute([$id, $year]);
+        foreach ($q->fetchAll() as $r) {
+            $nowN++;
+            if ($r['cost'] === null) $nowAll = false; else $nowSum += (float)$r['cost'];
+        }
+    }
+    $nowSum = round($nowSum, 2);
+    $total  = $inv['total_cost'];
+    $canSet = $nowN > 0 && $nowAll && !$missing && !$near && !$adj;
+
+    if ($canSet && $total === null) {
         $db->prepare("UPDATE lp_rt_invoices SET total_cost=? WHERE id=? AND total_cost IS NULL")
-           ->execute([round($matchedSum, 2), $id]);
-    }
-    if ($missing && $inv['total_cost'] === null && $matchedAny) {
-        $notes[] = $missing . ' ' . ($missing === 1 ? 'day' : 'days') . ' on this invoice '
-                 . ($missing === 1 ? 'was' : 'were') . ' not found on it, so its cost was not filled in.';
-    }
-    if ($near && !$missing && !$adj && $inv['total_cost'] === null && $matchedAny) {
-        $notes[] = 'Its cost was not filled in until the names below are checked.';
-    }
-    if ($adj) {
-        $notes[] = 'The invoice has adjustments (' . implode('; ', $adj) . '), so its cost was not filled in'
-                 . ($matchedAny ? ' — the days matched here come to ' . rtMoney($matchedSum) . ' before them' : '') . '.';
-    } elseif ($inv['total_cost'] !== null && $matchedAny && abs((float)$inv['total_cost'] - $matchedSum) >= 0.01) {
-        $notes[] = 'The days matched here come to ' . rtMoney($matchedSum) . '; '
-                 . rtMoney($inv['total_cost']) . ' is recorded as this invoice\'s cost.';
+           ->execute([$nowSum, $id]);
+    } elseif ($canSet && $prevN > 0 && $prevAll && abs((float)$total - $prevSum) < 0.01
+              && abs((float)$total - $nowSum) >= 0.01) {
+        $db->prepare("UPDATE lp_rt_invoices SET total_cost=? WHERE id=? AND total_cost=?")
+           ->execute([$nowSum, $id, $total]);
+    } elseif ($canSet && abs((float)$total - $nowSum) >= 0.01) {
+        $notes[] = 'Its days come to ' . rtMoney($nowSum) . '; ' . rtMoney($total)
+                 . ' is recorded as this invoice\'s cost.';
+    } elseif (!$canSet && $matchedAny) {
+        if ($adj) {
+            $notes[] = 'The invoice has adjustments (' . implode('; ', $adj) . '), so its cost was not worked out.';
+        } elseif ($missing) {
+            $notes[] = $missing . ' ' . ($missing === 1 ? 'day' : 'days') . ' on this invoice '
+                     . ($missing === 1 ? 'was' : 'were') . ' not found on it, so its cost was not worked out.';
+        } elseif ($near) {
+            $notes[] = 'Its cost was not worked out until the names below are checked.';
+        }
     }
 
     $msg = 'Invoice ' . $inv['invoice_number'] . ' read: ' . $costed . ' ' . ($costed === 1 ? 'day' : 'days') . ' costed';
