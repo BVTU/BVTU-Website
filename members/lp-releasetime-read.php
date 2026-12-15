@@ -306,7 +306,7 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
         }
     }
 
-    $msg = 'Invoice ' . $inv['invoice_number'] . ' read: ' . $costed . ' ' . ($costed === 1 ? 'day' : 'days') . ' costed';
+    $msg = 'Invoice ' . ((string)$inv['invoice_number'] !== '' ? $inv['invoice_number'] : '#' . $id) . ' read: ' . $costed . ' ' . ($costed === 1 ? 'day' : 'days') . ' costed';
     if ($attached) $msg .= ', ' . $attached . ' added to the invoice';
     $msg .= '.';
     if ($differ)    $notes[] = 'Left as typed: ' . implode('; ', $differ) . '.';
@@ -363,9 +363,9 @@ function lpRtImportUpload(string $saved, string $origName, int $year, string $by
     $said = []; $notHere = [];
     foreach ($read['invoices'] as $r) {
         $num = trim((string)($r['invoice_number'] ?? ''));
-        if ($num === '') { $notHere[] = 'an invoice with no number'; continue; }
-        // "INV-0647" on the scan is the 647 typed on a day.
-        $id = lpRtFindInvoice($year, $num);
+        // "INV-0647" on the scan is the 647 typed on a day. No number read:
+        // a new, unnumbered invoice, kept if its lines are this log's.
+        $id = $num !== '' ? lpRtFindInvoice($year, $num) : 0;
         $created = !$id;
         if ($created) {
             $d  = (string)($r['invoice_date'] ?? '');
@@ -375,24 +375,27 @@ function lpRtImportUpload(string $saved, string $origName, int $year, string $by
         lpRtSetInvoiceFile($id, $saved, $origName);
         $res = lpRtApplyReading($id, $year, lpRtInvoice($id), $r);
 
-        if ($created && $res['days'] === 0 && !$res['held']) {
-            // Nothing in this log is on it: not this log's invoice. A reading
-            // that failed says why, rather than passing for "not ours".
+        $label = $num !== '' ? $num : '#' . $id;
+        // Lines that could not be read (a salary invoice has none): kept, to
+        // be filled in by hand — there is nothing to judge it "not ours" by.
+        if ($created && $res['days'] === 0 && !$res['held'] && $res['error'] === '') {
+            // Nothing in this log is on it: not this log's invoice.
             getDB()->prepare("DELETE FROM lp_rt_invoices WHERE id=?")->execute([$id]);
-            if ($res['error'] !== '') {
-                $said[] = 'Invoice ' . $num . ' was not kept: ' . $res['error'];
-            } elseif ($res['on_other']) {
-                $said[] = 'Invoice ' . $num . ' was not kept: its days are on another invoice already — '
-                        . implode(', ', $res['on_other']) . '. Clear the invoice number on those days if they belong to ' . $num . ', then upload it again.';
+            if ($res['on_other']) {
+                $said[] = 'Invoice ' . ($num !== '' ? $num : 'with no readable number') . ' was not kept: its days are on another invoice already — '
+                        . implode(', ', $res['on_other']) . '. Clear the invoice number on those days if they belong to it, then upload it again.';
             } else {
-                $notHere[] = $num;
+                $notHere[] = $num !== '' ? $num : 'with no readable number';
             }
             continue;
         }
         // An earlier file this one replaces goes, unless another invoice uses it.
         $old = (string)($before['file_path'] ?? '');
         if ($old !== '' && $old !== $saved && !lpRtFileInUse($old)) @unlink(LP_RT_DIR . basename($old));
-        $said[] = $res['error'] !== '' ? 'Invoice ' . $num . ': ' . $res['error'] : $res['notice'];
+        $said[] = $res['error'] !== ''
+            ? 'Invoice ' . $label . ': ' . $res['error'] . ' It is saved — use Edit to add what it needs.'
+            : $res['notice'];
+        if ($num === '') $said[] = 'Its number could not be read — add it with Edit.';
     }
 
     $drop();   // only if no invoice kept it
