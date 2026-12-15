@@ -17,6 +17,10 @@
  *
  * A cost already typed on a day is never overwritten. If the invoice says
  * otherwise, that is reported and the person decides.
+ *
+ * The invoice's printed total is never copied: it covers everyone released
+ * that month, and claiming it would claim other people's days. A blank cost
+ * on the invoice is filled with what the lines matched here add up to.
  */
 require_once __DIR__ . '/lp-releasetime-db.php';
 require_once __DIR__ . '/collab-invoice-read.php';
@@ -65,20 +69,6 @@ function lpRtReadInvoice(int $id, int $year): array {
 
     $notes = [];
 
-    // The invoice's own date and total, where they are still blank.
-    $date  = (string)($found['invoice_date'] ?? '');
-    $total = (float)($found['total'] ?? 0);
-    $newDate  = ($inv['invoice_date'] ?? '') === '' || $inv['invoice_date'] === null;
-    $newTotal = $inv['total_cost'] === null;
-    if (($newDate && rtIsoDate($date)) || ($newTotal && $total > 0)) {
-        lpRtUpdateInvoice($id, (string)$inv['invoice_number'],
-            $newDate && rtIsoDate($date) ? $date : (string)($inv['invoice_date'] ?? ''),
-            $newTotal && $total > 0 ? $total : $inv['total_cost'],
-            (string)$inv['notes']);
-    } elseif (!$newTotal && $total > 0 && abs((float)$inv['total_cost'] - $total) >= 0.01) {
-        $notes[] = 'The invoice total reads ' . rtMoney($total) . '; ' . rtMoney($inv['total_cost']) . ' is recorded.';
-    }
-
     // One cost per person per date: a day split between two TTOCs is two
     // absences on the sheet and one day in the log.
     $lines = [];
@@ -98,6 +88,7 @@ function lpRtReadInvoice(int $id, int $year): array {
     $entries = lpRtEntries($year);
     $taken = [];
     $costed = 0; $attached = 0; $differ = []; $unmatched = []; $onOther = [];
+    $matchedSum = 0.0; $matchedAny = false;
     foreach ($lines as $l) {
         // The best name on that date. A surname alone (score 1) is not enough,
         // and two equally good candidates is not a match.
@@ -116,6 +107,7 @@ function lpRtReadInvoice(int $id, int $year): array {
 
         if (!$best['invoice_id']) { lpRtSetEntryInvoice($eid, $id); $attached++; }
         $cost = round($l['cost'], 2);
+        $matchedSum += $cost; $matchedAny = true;
         if ($best['cost'] === null) {
             lpRtUpdateEntry($eid, (string)$best['release_date'], (string)$best['member_name'],
                             (float)$best['days'], (string)$best['reason'], $cost);
@@ -123,6 +115,20 @@ function lpRtReadInvoice(int $id, int $year): array {
         } elseif (abs((float)$best['cost'] - $cost) >= 0.01) {
             $differ[] = $label . ' reads ' . rtMoney($cost) . ', ' . rtMoney($best['cost']) . ' is recorded';
         }
+    }
+
+    // The invoice's date, and its cost to this log, where still blank.
+    $date    = (string)($found['invoice_date'] ?? '');
+    $newDate = ($inv['invoice_date'] ?? '') === '' || $inv['invoice_date'] === null;
+    $newCost = $inv['total_cost'] === null && $matchedAny;
+    if (($newDate && rtIsoDate($date)) || $newCost) {
+        lpRtUpdateInvoice($id, (string)$inv['invoice_number'],
+            $newDate && rtIsoDate($date) ? $date : (string)($inv['invoice_date'] ?? ''),
+            $newCost ? round($matchedSum, 2) : $inv['total_cost'],
+            (string)$inv['notes']);
+    } elseif ($matchedAny && abs((float)$inv['total_cost'] - $matchedSum) >= 0.01) {
+        $notes[] = 'The days matched here come to ' . rtMoney($matchedSum) . '; '
+                 . rtMoney($inv['total_cost']) . ' is recorded as this invoice\'s cost.';
     }
 
     $msg = 'Invoice ' . $inv['invoice_number'] . ' read: ' . $costed . ' ' . ($costed === 1 ? 'day' : 'days') . ' costed';

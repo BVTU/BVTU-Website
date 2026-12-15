@@ -247,8 +247,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 : 'Saved, but the day cap must be between 1 and 200 — kept ' . (int)$saved['day_cap'] . '.';
     }
 
+    // Both when both: a saved upload whose reading then failed has a notice
+    // and an error, and dropping the error hides that the costs need typing.
     header('Location: lp-releasetime.php?year=' . $year
-           . ($notice ? '&notice=' . urlencode($notice) : ($error ? '&error=' . urlencode($error) : '')));
+           . ($notice ? '&notice=' . urlencode($notice) : '')
+           . ($error  ? '&error='  . urlencode($error)  : ''));
     exit;
 }
 
