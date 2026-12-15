@@ -220,6 +220,33 @@ ul { list-style: none; }
 .site-header.scrolled .nav-sub-toggle:focus-visible,
 .main-nav .dropdown a:focus-visible { outline-color: var(--primary); outline-offset: -2px; }
 
+/* On the full-width bar, the label and its arrow light up as one pill: two
+   separate highlights read as two buttons (Cody, Dec 2026). They stay two
+   controls — the label goes to the section page, the arrow opens the menu —
+   and each keeps its own focus ring for keyboard users. The collapsed menu
+   (max-width: 1340px) keeps them as a row and a button. */
+@media (min-width: 1341px) {
+  .has-dropdown { border-radius: var(--radius-s); transition: background .18s; }
+  .main-nav .has-dropdown > a.nav-parent,
+  .main-nav .has-dropdown > a.nav-parent:hover,
+  .main-nav .has-dropdown > a.nav-parent.active,
+  .has-dropdown > .nav-sub-toggle,
+  .has-dropdown > .nav-sub-toggle:hover,
+  .has-dropdown > .nav-sub-toggle[aria-expanded="true"] { background: none; }
+  .has-dropdown:hover,
+  .has-dropdown:has(> a.nav-parent.active),
+  .has-dropdown:has(> .nav-sub-toggle[aria-expanded="true"]) { background: rgba(255,255,255,.16); }
+  .has-dropdown:hover > *,
+  .has-dropdown:has(> a.nav-parent.active) > *,
+  .has-dropdown:has(> .nav-sub-toggle[aria-expanded="true"]) > * { color: var(--white); }
+  .site-header.scrolled .has-dropdown:hover,
+  .site-header.scrolled .has-dropdown:has(> a.nav-parent.active),
+  .site-header.scrolled .has-dropdown:has(> .nav-sub-toggle[aria-expanded="true"]) { background: var(--gray-100); }
+  .site-header.scrolled .has-dropdown:hover > *,
+  .site-header.scrolled .has-dropdown:has(> a.nav-parent.active) > *,
+  .site-header.scrolled .has-dropdown:has(> .nav-sub-toggle[aria-expanded="true"]) > * { color: var(--primary); }
+}
+
 .dropdown {
   display: block;
   position: absolute;
