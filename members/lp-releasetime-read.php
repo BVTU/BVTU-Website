@@ -100,7 +100,7 @@ function lpRtReadInvoice(int $id, int $year): array {
  * 'error', 'days' => how many days in the log are on it afterwards].
  */
 function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
-    $out = ['notice' => '', 'error' => '', 'days' => 0];
+    $out = ['notice' => '', 'error' => '', 'days' => 0, 'held' => false];
     $db  = getDB();
     $notes = [];
 
@@ -326,6 +326,9 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
     $q = $db->prepare("SELECT COUNT(*) FROM lp_rt_entries WHERE invoice_id=?");
     $q->execute([$id]);
     $out['days'] = (int)$q->fetchColumn();
+    // Days in the log held back only for a person to check: the invoice is
+    // theirs, so it is kept and can be read again once a name is fixed.
+    $out['held'] = (bool)($near || $twice);
     return $out;
 }
 
@@ -360,7 +363,11 @@ function lpRtImportUpload(string $saved, string $origName, int $year, string $by
     foreach ($read['invoices'] as $r) {
         $num = trim((string)($r['invoice_number'] ?? ''));
         if ($num === '') { $notHere[] = 'an invoice with no number'; continue; }
-        $id = lpRtFindInvoice($year, $num);
+        // "INV-0647" on the scan is the 647 typed on a day.
+        $id = 0;
+        foreach (lpRtInvoices($year) as $have) {
+            if (lpRtInvNumKey((string)$have['invoice_number']) === lpRtInvNumKey($num)) { $id = (int)$have['id']; break; }
+        }
         $created = !$id;
         if ($created) {
             $d  = (string)($r['invoice_date'] ?? '');
@@ -370,10 +377,12 @@ function lpRtImportUpload(string $saved, string $origName, int $year, string $by
         lpRtSetInvoiceFile($id, $saved, $origName);
         $res = lpRtApplyReading($id, $year, lpRtInvoice($id), $r);
 
-        if ($created && $res['days'] === 0) {
-            // Nothing in this log is on it: not this log's invoice.
+        if ($created && $res['days'] === 0 && !$res['held']) {
+            // Nothing in this log is on it: not this log's invoice. A reading
+            // that failed says why, rather than passing for "not ours".
             getDB()->prepare("DELETE FROM lp_rt_invoices WHERE id=?")->execute([$id]);
-            $notHere[] = $num;
+            if ($res['error'] !== '') $said[] = 'Invoice ' . $num . ' was not kept: ' . $res['error'];
+            else                      $notHere[] = $num;
             continue;
         }
         // An earlier file this one replaces goes, unless another invoice uses it.

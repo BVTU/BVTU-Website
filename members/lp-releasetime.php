@@ -709,7 +709,7 @@ function rtMoney($v): string { return $v === null ? '' : '$' . number_format((fl
               ? '<span class="pill none">cost not known</span>'
               : htmlspecialchars(rtMoney($inv['total_cost'])) ?></span>
           <?php if ($nDays): ?>
-            <span class="why"><?= $nDays ?> <?= $nDays === 1 ? 'day' : 'days' ?></span>
+            <span class="why"><?= lpRtDays((float)$inv['days']) ?> <?= (float)$inv['days'] == 1 ? 'day' : 'days' ?></span>
           <?php else: ?>
             <span class="pill warn">no days in the log</span>
           <?php endif; ?>
