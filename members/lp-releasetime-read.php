@@ -100,7 +100,7 @@ function lpRtReadInvoice(int $id, int $year): array {
  * 'error', 'days' => how many days in the log are on it afterwards].
  */
 function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
-    $out = ['notice' => '', 'error' => '', 'days' => 0, 'held' => false];
+    $out = ['notice' => '', 'error' => '', 'days' => 0, 'held' => false, 'on_other' => []];
     $db  = getDB();
     $notes = [];
 
@@ -329,6 +329,7 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
     // Days in the log held back only for a person to check: the invoice is
     // theirs, so it is kept and can be read again once a name is fixed.
     $out['held'] = (bool)($near || $twice);
+    $out['on_other'] = $onOther;
     return $out;
 }
 
@@ -381,8 +382,14 @@ function lpRtImportUpload(string $saved, string $origName, int $year, string $by
             // Nothing in this log is on it: not this log's invoice. A reading
             // that failed says why, rather than passing for "not ours".
             getDB()->prepare("DELETE FROM lp_rt_invoices WHERE id=?")->execute([$id]);
-            if ($res['error'] !== '') $said[] = 'Invoice ' . $num . ' was not kept: ' . $res['error'];
-            else                      $notHere[] = $num;
+            if ($res['error'] !== '') {
+                $said[] = 'Invoice ' . $num . ' was not kept: ' . $res['error'];
+            } elseif ($res['on_other']) {
+                $said[] = 'Invoice ' . $num . ' was not kept: its days are on another invoice already — '
+                        . implode(', ', $res['on_other']) . '. Clear the invoice number on those days if they belong to ' . $num . ', then upload it again.';
+            } else {
+                $notHere[] = $num;
+            }
             continue;
         }
         // An earlier file this one replaces goes, unless another invoice uses it.
