@@ -466,6 +466,13 @@ function lpRtSetInvoiceFile(int $id, string $path, string $origName): void {
            ->execute([$path, mb_substr($origName, 0, 255), $id]);
 }
 
+/** Whether any invoice still points at this stored file. */
+function lpRtFileInUse(string $path): bool {
+    $s = getDB()->prepare("SELECT COUNT(*) FROM lp_rt_invoices WHERE file_path=?");
+    $s->execute([$path]);
+    return (int)$s->fetchColumn() > 0;
+}
+
 /**
  * Deleting an invoice releases its days rather than deleting them: the release
  * happened whether or not the paperwork was right, and losing the log because
@@ -476,7 +483,8 @@ function lpRtDeleteInvoice(int $id): void {
     $inv = lpRtInvoice($id);
     getDB()->prepare("UPDATE lp_rt_entries SET invoice_id=NULL WHERE invoice_id=?")->execute([$id]);
     getDB()->prepare("DELETE FROM lp_rt_invoices WHERE id=?")->execute([$id]);
-    if ($inv && $inv['file_path'] !== '') {
+    // One district file can carry several invoices: kept while any uses it.
+    if ($inv && $inv['file_path'] !== '' && !lpRtFileInUse((string)$inv['file_path'])) {
         $f = LP_RT_DIR . basename($inv['file_path']);
         if (is_file($f)) @unlink($f);
     }
