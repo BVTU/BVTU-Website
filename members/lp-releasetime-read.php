@@ -163,7 +163,8 @@ function lpRtReadInvoice(int $id, int $year): array {
     foreach ($entries as $e) {
         if ((int)$e['invoice_id'] === $id && !isset($taken[(int)$e['id']])) $missing++;
     }
-    $newCost = $inv['total_cost'] === null && $matchedAny && !$adj && !$missing;
+    // Nor while a name differs: that day is probably on this invoice too.
+    $newCost = $inv['total_cost'] === null && $matchedAny && !$adj && !$missing && !$near;
     if ($newDate && rtIsoDate($date)) {
         $db->prepare("UPDATE lp_rt_invoices SET invoice_date=? WHERE id=? AND invoice_date IS NULL")
            ->execute([$date, $id]);
@@ -175,6 +176,9 @@ function lpRtReadInvoice(int $id, int $year): array {
     if ($missing && $inv['total_cost'] === null && $matchedAny) {
         $notes[] = $missing . ' ' . ($missing === 1 ? 'day' : 'days') . ' on this invoice '
                  . ($missing === 1 ? 'was' : 'were') . ' not found on it, so its cost was not filled in.';
+    }
+    if ($near && !$missing && !$adj && $inv['total_cost'] === null && $matchedAny) {
+        $notes[] = 'Its cost was not filled in until the names below are checked.';
     }
     if ($adj) {
         $notes[] = 'The invoice has adjustments (' . implode('; ', $adj) . '), so its cost was not filled in'
