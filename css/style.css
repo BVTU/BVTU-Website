@@ -1246,12 +1246,6 @@ body.has-vote-bar .search-fab { bottom: calc(1.75rem + var(--vote-bar-h, 3rem));
 @media (max-width: 680px) {
   .topic-directory { grid-template-columns: minmax(0, 1fr); row-gap: 1.5rem; }
 }
-.archive-list   { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
-.archive-list li { display: flex; flex-wrap: wrap; gap: .2rem .8rem; align-items: baseline;
-                   padding: .7rem 1rem; background: var(--white); border: 1px solid var(--border);
-                   border-radius: var(--radius-s); }
-.archive-list a { font-weight: 700; }
-.archive-date   { font-size: .82rem; color: var(--gray-500); }
 
 /* ── Home page: the lead card and the browse row ──────────────────────────────
    The collective agreement answers more member questions than anything else on

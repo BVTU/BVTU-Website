@@ -2,18 +2,11 @@
 /**
  * news-updates.php — the BVTU section page.
  *
- * The subject directory from bvtuNavSections() in inc/nav.php, then
- * the election archive: the 2026 trustee election pages lost their only
- * routes when the homepage promotion took itself down on 18 October, and this
- * is their permanent home. The pages themselves are unchanged.
+ * The subject directory from bvtuNavSections() in inc/nav.php, with the
+ * 2026 trustee election archive as one more group in the same grid.
  */
 require_once __DIR__ . '/members/auth.php';           // so the nav can tell you are signed in
-require_once __DIR__ . '/members/forum-state.php';    // a small file, no database — as on index.php
 require_once __DIR__ . '/inc/nav.php';
-
-$fs        = forumState();
-$forumDate = ($fs && $fs['event_date'] !== '' && strtotime($fs['event_date']))
-    ? date('j F Y', strtotime($fs['event_date'])) : '';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -40,30 +33,19 @@ $forumDate = ($fs && $fs['event_date'] !== '' && strtotime($fs['event_date']))
   <main class="page-content">
     <div class="container">
 
-      <?php bvtuTopicDirectory(['news']); ?>
-
-      <div class="section-group" id="election-2026">
-        <h2 class="section-group-title">Archive: 2026 school trustee election</h2>
-        <p class="section-more" style="margin-top:0;">General voting day was Saturday 17 October 2026.</p>
-        <ul class="archive-list">
-          <li>
-            <a href="forum.php">All-candidates forum recording</a>
-            <?php if ($forumDate !== ''): ?><span class="archive-date">Recorded <?= htmlspecialchars($forumDate) ?></span><?php endif; ?>
-          </li>
-          <li>
-            <a href="trustee-candidates.php">Candidate survey responses</a>
-            <span class="archive-date">Published as submitted</span>
-          </li>
-          <li>
-            <a href="documents/BVTU-Trustee-Candidate-Responses-2026-09-28.pdf" target="_blank" rel="noopener">Candidate responses (PDF)<span class="sr-only"> (opens in a new tab)</span></a>
-            <span class="archive-date">28 September 2026</span>
-          </li>
-          <li>
-            <a href="trustee-zones.php">Trustee zone map</a>
-            <span class="archive-date">Zones as used for the 2026 election</span>
-          </li>
-        </ul>
-      </div>
+      <?php
+      // The 2026 trustee election archive: those pages lost their only routes
+      // when the homepage promotion came down on 18 October, so this is their
+      // permanent home. Same directory grid as the menu groups above it.
+      bvtuTopicDirectory(['news'], ['extra' => [[
+          'label' => '2026 trustee election', 'id' => 'election-2026', 'items' => [
+              ['label' => 'All-candidates forum recording', 'url' => 'forum.php'],
+              ['label' => 'Candidate survey responses',     'url' => 'trustee-candidates.php'],
+              ['label' => 'Candidate responses (PDF)',
+               'url'   => 'documents/BVTU-Trustee-Candidate-Responses-2026-09-28.pdf', 'ext' => true],
+              ['label' => 'Trustee zone map',               'url' => 'trustee-zones.php'],
+          ],
+      ]]]); ?>
 
     </div>
   </main>

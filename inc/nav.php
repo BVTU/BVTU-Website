@@ -452,40 +452,47 @@ function bvtuSectionCards(string $key, array $o = []): void {
  * choosing a destination never expands, hides or moves another group.
  * The section definition still supplies every label, destination and access tag.
  * 'heading' can be h3 when embedded under a section's h2 on Member Resources.
+ * 'extra' adds page-only groups to the same grid, so a section page can list
+ * something that is not in the menu without it looking like a different site:
+ *     ['label' => ..., 'id' => ..., 'items' => [nav items as in bvtuNavSections()]]
  */
 function bvtuTopicDirectory(array $keys, array $o = []): void {
     $sections = bvtuNavSections();
     $base = $o['base'] ?? '';
     $tag = ($o['heading'] ?? 'h2') === 'h3' ? 'h3' : 'h2';
     $h = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); };
+    $group = function (string $title, string $id, array $items, bool $showHeading) use ($base, $tag, $h) {
+        echo '<div class="topic-group">';
+        if ($showHeading) {
+            echo '<' . $tag . ' class="topic-heading" id="' . $h($id) . '">' . $title . '</' . $tag . '>';
+        }
+        echo '<ul class="topic-links">';
+        foreach ($items as $it) {
+            $ext = !empty($it['ext']);
+            echo '<li><a class="topic-link" href="' . $h(bvtuNavHref($it['url'], $base)) . '"'
+               . ($ext ? ' target="_blank" rel="noopener"' : '') . '>'
+               . '<span>' . $it['label'] . bvtuNavAccessTag($it)
+               . ($ext ? '<span class="sr-only"> (opens in a new tab)</span>' : '') . '</span>'
+               . '<span class="topic-arrow" aria-hidden="true">&rarr;</span></a></li>';
+        }
+        echo '</ul></div>';
+    };
     echo '<div class="topic-directory">';
     foreach ($keys as $key) {
         if (!isset($sections[$key])) continue;
         $sec = $sections[$key];
         $self = bvtuNavFileOf($sec['url']);
-        foreach (bvtuNavSectionGroups($sec) as $i => $group) {
-            $items = array_values(array_filter($group['items'], function ($it) use ($self) {
+        foreach (bvtuNavSectionGroups($sec) as $i => $g) {
+            $items = array_values(array_filter($g['items'], function ($it) use ($self) {
                 return !(strpos($it['url'], '#') !== false && bvtuNavFileOf($it['url']) === $self);
             }));
             if (!$items) continue;
-            $title = $group['label'] !== '' ? $group['label'] : $sec['label'];
-            $id = 'directory-' . $key . '-' . $i;
-            $showHeading = $group['label'] !== '' || empty($o['skipFlatHeading']);
-            echo '<div class="topic-group">';
-            if ($showHeading) {
-                echo '<' . $tag . ' class="topic-heading" id="' . $h($id) . '">' . $title . '</' . $tag . '>';
-            }
-            echo '<ul class="topic-links">';
-            foreach ($items as $it) {
-                $ext = !empty($it['ext']);
-                echo '<li><a class="topic-link" href="' . $h(bvtuNavHref($it['url'], $base)) . '"'
-                   . ($ext ? ' target="_blank" rel="noopener"' : '') . '>'
-                   . '<span>' . $it['label'] . bvtuNavAccessTag($it)
-                   . ($ext ? '<span class="sr-only"> (opens in a new tab)</span>' : '') . '</span>'
-                   . '<span class="topic-arrow" aria-hidden="true">&rarr;</span></a></li>';
-            }
-            echo '</ul></div>';
+            $group($g['label'] !== '' ? $g['label'] : $sec['label'], 'directory-' . $key . '-' . $i,
+                   $items, $g['label'] !== '' || empty($o['skipFlatHeading']));
         }
+    }
+    foreach ($o['extra'] ?? [] as $g) {
+        if (!empty($g['items'])) $group($g['label'], $g['id'], $g['items'], true);
     }
     echo '</div>';
 }
