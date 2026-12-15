@@ -33,11 +33,16 @@ ttocPageStart('Call-Out & Pro-D Pay',
             <div class="callout-desc">Paid by the block — each block you teach is 25% of your daily rate.</div>
           </div>
           <div class="callout-card">
-            <div class="callout-pct">2 blocks</div>
-            <div class="callout-time">Minimum Call-Out</div>
-            <div class="callout-desc">You shouldn't be called out for fewer than 2 blocks.</div>
+            <div class="callout-pct">0.50</div>
+            <div class="callout-time">Morning Minimum</div>
+            <div class="callout-desc">Called in for a morning class (blocks 1&ndash;3) &mdash; at least two blocks in a row, and at least 50% of your daily rate.</div>
           </div>
         </div>
+        <?php // From the 2014 TTOC pay grievance settlement (54.2012.08 / 54.2013.01),
+              // paragraphs 1-3. Paragraph 5 also has the district report single-block
+              // call-outs to the union, which is the union's business, not the TTOC's. ?>
+        <p class="callout-note"><strong>Afternoon only (block 4):</strong> the district must make every reasonable effort to add block 3 before lunch.
+          <a href="documents/settlements/2014-ttoc-pay-settlement.pdf" target="_blank" rel="noopener">2014 TTOC pay settlement (PDF)<span class="sr-only"> (opens in a new tab)</span></a></p>
       </div>
       <!-- ── Pro-D Days ─────────────────────────────────────────── -->
       <div class="ttoc-section">
