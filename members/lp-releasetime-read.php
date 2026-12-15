@@ -91,16 +91,18 @@ function lpRtReadInvoice(int $id, int $year): array {
     $matchedSum = 0.0; $matchedAny = false;
     foreach ($lines as $l) {
         // The best name on that date. A surname alone (score 1) is not enough,
-        // and two equally good candidates is not a match.
+        // and two equally good candidates is not a match. Days already
+        // matched still compete: "Jon Smith" after "John Smith" must not fall
+        // through to Jane Smith because John was taken.
         $best = null; $bestScore = 0; $tie = false;
         foreach ($entries as $e) {
-            if ((string)$e['release_date'] !== $l['date'] || isset($taken[(int)$e['id']])) continue;
+            if ((string)$e['release_date'] !== $l['date']) continue;
             [$score] = cgInvNameScore($l['name'], (string)$e['member_name']);
             if ($score > $bestScore) { $best = $e; $bestScore = $score; $tie = false; }
             elseif ($score === $bestScore && $score > 0) { $tie = true; }
         }
         $label = $l['name'] . ' (' . date('M j', strtotime($l['date'])) . ')';
-        if (!$best || $bestScore < 2 || $tie) { $unmatched[] = $label; continue; }
+        if (!$best || $bestScore < 2 || $tie || isset($taken[(int)$best['id']])) { $unmatched[] = $label; continue; }
         if ($best['invoice_id'] && (int)$best['invoice_id'] !== $id) { $onOther[] = $label; continue; }
         $eid = (int)$best['id'];
         $taken[$eid] = true;
@@ -117,16 +119,28 @@ function lpRtReadInvoice(int $id, int $year): array {
         }
     }
 
+    // Adjustments ("Less 50% for Pro-D Chair") are not applied to any line,
+    // so with any present the matched sum is not what was paid: named back,
+    // and the invoice cost is left for a person to enter.
+    $adj = [];
+    foreach ((array)($found['adjustments'] ?? []) as $a) {
+        $adj[] = trim((string)($a['label'] ?? '')) . ' ' . rtMoney((float)($a['amount'] ?? 0));
+    }
+
     // The invoice's date, and its cost to this log, where still blank.
     $date    = (string)($found['invoice_date'] ?? '');
     $newDate = ($inv['invoice_date'] ?? '') === '' || $inv['invoice_date'] === null;
-    $newCost = $inv['total_cost'] === null && $matchedAny;
+    $newCost = $inv['total_cost'] === null && $matchedAny && !$adj;
     if (($newDate && rtIsoDate($date)) || $newCost) {
         lpRtUpdateInvoice($id, (string)$inv['invoice_number'],
             $newDate && rtIsoDate($date) ? $date : (string)($inv['invoice_date'] ?? ''),
             $newCost ? round($matchedSum, 2) : $inv['total_cost'],
             (string)$inv['notes']);
-    } elseif ($matchedAny && abs((float)$inv['total_cost'] - $matchedSum) >= 0.01) {
+    }
+    if ($adj) {
+        $notes[] = 'The invoice has adjustments (' . implode('; ', $adj) . '), so its cost was not filled in'
+                 . ($matchedAny ? ' — the days matched here come to ' . rtMoney($matchedSum) . ' before them' : '') . '.';
+    } elseif ($inv['total_cost'] !== null && $matchedAny && abs((float)$inv['total_cost'] - $matchedSum) >= 0.01) {
         $notes[] = 'The days matched here come to ' . rtMoney($matchedSum) . '; '
                  . rtMoney($inv['total_cost']) . ' is recorded as this invoice\'s cost.';
     }
