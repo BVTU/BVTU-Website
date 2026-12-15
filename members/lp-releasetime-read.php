@@ -391,7 +391,7 @@ function lpRtImportUpload(string $saved, string $origName, int $year, string $by
         $said[] = $res['error'] !== '' ? 'Invoice ' . $num . ': ' . $res['error'] : $res['notice'];
     }
 
-    if (!$said) $drop();
+    $drop();   // only if no invoice kept it
     if ($notHere) {
         $said[] = ($said ? 'Not for this log, so not kept: ' : 'Nothing in this file is in this log, so nothing was kept: ')
                 . 'invoice ' . implode(', ', $notHere) . '. If its days are not logged yet, log them and upload it again.';
