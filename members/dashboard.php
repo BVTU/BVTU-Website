@@ -139,6 +139,7 @@ function dashIcon(string $k): string {
       'calendar' => '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
       'link'     => '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
       'video'    => '<polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/>',
+      'search'   => '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
       'chart'    => '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
       'wallet'   => '<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/>',
       'plus'     => '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
@@ -210,6 +211,9 @@ $add($isAdmin, 'Forum Recording', 'forum-admin.php', 'admin', 'video',
      'forum recording video chapters candidates');
 $add($isAdmin, 'Site Analytics', 'analytics.php', 'admin', 'chart',
      'analytics traffic views pages visitors usage');
+// reindex.php asks before it runs (a CSRF-checked form), so a link is enough.
+$add($isAdmin, 'Rebuild Search Index', '../reindex.php', 'admin', 'search',
+     'search index rebuild reindex algolia site search new pages');
 // Below analytics, where it has always been.
 $add($isAdmin, 'Claude API Token Usage', 'token-usage.php', 'admin', 'doc',
      'claude api tokens ai spend cost usage');
