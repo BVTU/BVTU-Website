@@ -29,11 +29,11 @@ $member   = $loggedIn ? getMember() : null;
     <div class="container">
 
       <?php
-      // This section's pages, from the same definition as its menu
+      // The rest of the BVTU page's Professional development group
       // (inc/nav.php), so the two always agree.
       ?>
       <!-- Pro-D Portal card hidden until the portal is ready to launch. -->
-      <?php bvtuSectionCards('prod'); ?>
+      <?php bvtuSectionCards('news', ['group' => 'Professional development', 'headings' => false, 'skip' => ['prod.php']]); ?>
       <ul class="resource-list" style="margin-bottom:2.5rem;">
         <li><a href="https://www.bctf.ca/topics/services-information/professional-development" target="_blank" rel="noopener">BCTF Pro-D resources — provincial policy, funding and learning</a></li>
       </ul>

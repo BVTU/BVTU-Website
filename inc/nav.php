@@ -13,7 +13,8 @@ require_once __DIR__ . '/env.php';
  * had to know which kind of thing a question was before they could find it.
  *
  * Six primary items now, in this order and no others (Cody's decision,
- * November 2026): Contract & Benefits, Professional Development, Teaching
+ * November 2026; Working Conditions replaced Professional Development in
+ * December): Contract & Benefits, Working Conditions, Teaching
  * Resources, BVTU, TTOCs, and My Dashboard. TTOCs is an audience
  * rather than a topic, the one exception: teachers on call move between
  * schools, need things like the copier login at once, and found their page
@@ -61,7 +62,7 @@ function bvtuNavSections(): array {
         'contract' => [
             'label' => 'Contract &amp; Benefits',
             'url'   => 'contract-benefits.php',
-            'intro' => 'Your agreement, pay, benefits, leave and safety at work.',
+            'intro' => 'Your agreement, pay, benefits and leave.',
             'priority' => ['collective-agreement.php', 'salary.php', 'benefits.php'],
             'groups' => [
                 ['label' => 'Your contract', 'items' => [
@@ -92,16 +93,6 @@ function bvtuNavSections(): array {
                     ['label' => 'Student Loan Forgiveness', 'url' => 'loan-forgiveness.php',
                      'desc'  => 'Up to $30,000 forgiven for teaching in the north'],
                 ]],
-                ['label' => 'Working conditions', 'items' => [
-                    ['label' => 'Class size &amp; remedy', 'url' => 'remedy-tracker.php',
-                     'desc'  => 'When your class is over size — work out what you are owed'],
-                    ['label' => 'Health &amp; Safety', 'url' => 'health-safety.php',
-                     'desc'  => 'Committees, reporting, and your right to refuse unsafe work'],
-                    ...(reportItShown() ? [['label' => 'Report an injury or incident', 'url' => 'health-safety-report.php',
-                     'desc'  => 'Violence, threats or near misses — Form 6A and WorkSafeBC']] : []),
-                    ['label' => 'Refuse unsafe work', 'url' => 'health-safety-refuse.php',
-                     'desc'  => 'The steps when you believe work is dangerous'],
-                ]],
                 ['label' => 'Leave', 'items' => [
                     ['label' => 'Booking time off', 'url' => 'atrieve.php',
                      'desc'  => 'Release time and absences, and how to enter them in Atrieve'],
@@ -111,26 +102,23 @@ function bvtuNavSections(): array {
             ],
         ],
 
-        'prod' => [
-            'label' => 'Professional Development',
-            'url'   => 'prod.php',
-            'intro' => 'Funding, workshops and calendars for your professional learning.',
-            'priority' => ['collab-grant.php', 'events.php', 'calendars.php'],
+        // Replaced Professional Development as a top-level item (Cody, Dec 2026):
+        // Pro-D is now a group on the BVTU page, and these pages came out of
+        // Contract & Benefits, where they were the group nobody looked in.
+        'conditions' => [
+            'label' => 'Working Conditions',
+            'url'   => 'working-conditions.php',
+            'intro' => 'Class size, health and safety, and your right to refuse unsafe work.',
+            'priority' => ['remedy-tracker.php', 'health-safety.php', 'health-safety-report.php', 'health-safety-refuse.php'],
             'items' => [
-                ['label' => 'Collaboration Grant', 'url' => 'collab-grant.php',
-                 'desc'  => 'Release days to plan with a colleague',
-                 'files' => ['collab-grant-edit.php', 'collab-not-me.php']],
-                ['label' => 'Training &amp; workshops', 'url' => 'events.php',
-                 'desc'  => 'SURTs and other sessions you can sign up for',
-                 'files' => ['event.php', 'event-cancel.php']],
-                ['label' => 'School Calendars', 'url' => 'calendars.php',
-                 'desc'  => 'SD54 instructional days and Pro-D days'],
-                // The same SharePoint page prod.php has always linked. A 401
-                // without an SD54 session (checked 6 Nov 2026), so it says so.
-                ['label' => 'District Pro-D calendar',
-                 'url'   => 'https://bvsd54.sharepoint.com/:u:/r/sites/SD54ProDCalendar/SitePages/Home.aspx?csf=1&web=1&e=noZNN1',
-                 'desc'  => 'SD54\'s Pro-D day schedule on SharePoint',
-                 'ext'   => true, 'access' => 'district'],
+                ['label' => 'Class size &amp; remedy', 'url' => 'remedy-tracker.php',
+                 'desc'  => 'When your class is over size — work out what you are owed'],
+                ['label' => 'Health &amp; Safety', 'url' => 'health-safety.php',
+                 'desc'  => 'Committees, reporting, and your right to refuse unsafe work'],
+                ...(reportItShown() ? [['label' => 'Report an injury or incident', 'url' => 'health-safety-report.php',
+                 'desc'  => 'Violence, threats or near misses — Form 6A and WorkSafeBC']] : []),
+                ['label' => 'Refuse unsafe work', 'url' => 'health-safety-refuse.php',
+                 'desc'  => 'The steps when you believe work is dangerous'],
             ],
         ],
 
@@ -159,18 +147,38 @@ function bvtuNavSections(): array {
             // where nobody looked. The url stays for bookmarks.
             'label' => 'BVTU',
             'url'   => 'news-updates.php',
-            'intro' => 'How the union works, what is coming up, and how to reach us.',
-            'priority' => ['whats-on.php', 'newsletter-archive.php', 'documents/BVTU-Constitution-and-Bylaws-2026.pdf', 'contact.php'],
+            'intro' => 'How the union works, what is coming up, Pro-D, and how to reach us.',
+            'priority' => ['whats-on.php', 'calendars.php', 'newsletter-archive.php', 'documents/BVTU-Constitution-and-Bylaws-2026.pdf', 'contact.php'],
             'groups' => [
                 ['label' => 'News', 'items' => [
                     ['label' => "What's On", 'url' => 'whats-on.php',
                      'desc'  => 'Union events, meetings and deadlines on one calendar'],
+                    ['label' => 'School Calendars', 'url' => 'calendars.php',
+                     'desc'  => 'SD54 instructional days and Pro-D days'],
                     ['label' => 'Newsletters', 'url' => 'newsletter-archive.php',
                      'desc'  => 'Every BVTU newsletter, searchable',
                      'access' => 'union', 'files' => ['newsletter.php']],
                     ['label' => '2026 trustee election', 'url' => 'news-updates.php#election-2026',
                      'desc'  => 'Forum recording, candidate answers and the zone map',
                      'files' => ['forum.php', 'trustee-zones.php', 'trustee-candidates.php']],
+                ]],
+                // Was its own top-level section until Dec 2026. prod.php keeps the
+                // Pro-D policy and lists the rest of this group (bvtuSectionCards
+                // 'group').
+                ['label' => 'Professional development', 'items' => [
+                    ['label' => 'Pro-D policy &amp; funding', 'url' => 'prod.php',
+                     'desc'  => 'What the Pro-D committee funds, and how to claim'],
+                    ['label' => 'Collaboration Grant', 'url' => 'collab-grant.php',
+                     'desc'  => 'Release days to plan with a colleague',
+                     'files' => ['collab-grant-edit.php', 'collab-not-me.php']],
+                    ['label' => 'Training &amp; workshops', 'url' => 'events.php',
+                     'desc'  => 'SURTs and other sessions you can sign up for',
+                     'files' => ['event.php', 'event-cancel.php']],
+                    // A 401 without an SD54 session (checked 6 Nov 2026), so it says so.
+                    ['label' => 'District Pro-D calendar',
+                     'url'   => 'https://bvsd54.sharepoint.com/:u:/r/sites/SD54ProDCalendar/SitePages/Home.aspx?csf=1&web=1&e=noZNN1',
+                     'desc'  => 'SD54\'s Pro-D day schedule on SharePoint',
+                     'ext'   => true, 'access' => 'district'],
                 ]],
                 ['label' => 'Your union', 'items' => [
                     ['label' => 'About the BVTU', 'url' => 'about.php',
@@ -411,6 +419,7 @@ function bvtuNav(array $o = []): void {
  *   'headings' show group headings (default true)
  *   'heading'  'h2' or 'h3' for those headings (default 'h2')
  *   'skip'     urls to leave out
+ *   'group'    show only the group with this label
  */
 function bvtuSectionCards(string $key, array $o = []): void {
     $sections = bvtuNavSections();
@@ -424,6 +433,7 @@ function bvtuSectionCards(string $key, array $o = []): void {
     $h        = function ($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); };
 
     foreach (bvtuNavSectionGroups($sec) as $group) {
+        if (isset($o['group']) && $group['label'] !== $o['group']) continue;
         $items = array_values(array_filter($group['items'], function ($it) use ($self, $skip) {
             if (in_array($it['url'], $skip, true)) return false;
             return !(strpos($it['url'], '#') !== false && bvtuNavFileOf($it['url']) === $self);

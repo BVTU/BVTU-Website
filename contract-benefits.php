@@ -15,7 +15,7 @@ require_once __DIR__ . '/inc/nav.php';
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="site-root" content="">
   <title>Contract &amp; Benefits — Bulkley Valley Teachers' Union</title>
-  <meta name="description" content="Your collective agreement, LOUs, pay, health and dental benefits, leave, TTOC guidance and health and safety at work.">
+  <meta name="description" content="Your collective agreement, LOUs, pay, health and dental benefits, and leave.">
   <link rel="stylesheet" href="css/style.css?v=<?= @filemtime(__DIR__ . '/css/style.css') ?>">
   <link rel="icon" href="favicon.ico">
 </head>
@@ -40,7 +40,6 @@ require_once __DIR__ . '/inc/nav.php';
         <?php // The external links the old Health & Safety and BCTF menus carried. Each
               // also sits on its own topic page; these returned 200 on 6 Nov 2026. ?>
         <ul class="topic-support-links">
-          <li><a href="https://www.worksafebc.com" target="_blank" rel="noopener">WorkSafeBC — claims and workplace injury</a></li>
           <li><a href="https://sd54.lifeworks.com/" target="_blank" rel="noopener">Counselling &amp; support — free and confidential (LifeWorks)</a></li>
           <li><a href="https://www.bctf.ca/topics/services-information/benefits/view-member-discounts-bctf-advantage" target="_blank" rel="noopener">BCTF Advantage member discounts</a></li>
         </ul>
