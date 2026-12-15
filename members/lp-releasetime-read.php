@@ -1,0 +1,136 @@
+<?php
+/**
+ * lp-releasetime-read.php — reading a stored release time invoice into the log.
+ *
+ * The district's attached sheet lists every absence: the date, the teacher
+ * released ("Absent Employee") and what that day cost in TTOC pay and
+ * benefits. Each one is matched to a day in this year's log by date and name,
+ * and the matched day takes that cost and is put on the invoice.
+ *
+ * The reading is the collaboration grant's (cgReadInvoiceFile): one reader,
+ * one prompt, one place to fix it. Matching is plain PHP, so every match can
+ * be explained.
+ *
+ * One district invoice mixes everyone released that month — grant teachers,
+ * Pro-D, the President — so lines that match no day here are expected. They
+ * are named back, not written anywhere.
+ *
+ * A cost already typed on a day is never overwritten. If the invoice says
+ * otherwise, that is reported and the person decides.
+ */
+require_once __DIR__ . '/lp-releasetime-db.php';
+require_once __DIR__ . '/collab-invoice-read.php';
+
+/** "INV-0647" and "647" are the same invoice number. */
+function lpRtInvNumKey(string $n): string {
+    $n = strtolower(trim($n));
+    $digits = preg_replace('/\D+/', '', $n);
+    return $digits !== '' ? ltrim($digits, '0') : $n;
+}
+
+/**
+ * Read invoice $id's file and apply it. Returns ['notice' => string,
+ * 'error' => string], both plain text.
+ */
+function lpRtReadInvoice(int $id, int $year): array {
+    $out = ['notice' => '', 'error' => ''];
+    $inv = lpRtInvoice($id);
+    if (!$inv || (int)$inv['year'] !== $year) { $out['error'] = 'That invoice could not be found.'; return $out; }
+    if ((string)$inv['file_path'] === '') { $out['error'] = 'Attach the invoice file first.'; return $out; }
+
+    $path = LP_RT_DIR . basename((string)$inv['file_path']);
+    $mime = is_file($path) ? (string)@mime_content_type($path) : '';
+    if (!in_array($mime, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
+        $out['error'] = 'This file can\'t be read automatically — only PDFs and JPEG or PNG photos. Enter the costs by hand.';
+        return $out;
+    }
+
+    $read = cgReadInvoiceFile($path, $mime);
+    if (isset($read['error'])) { $out['error'] = $read['error']; return $out; }
+
+    // The invoice in the file with this number; or, the file holding only
+    // one, that one.
+    $want  = lpRtInvNumKey((string)$inv['invoice_number']);
+    $found = null;
+    foreach ($read['invoices'] as $r) {
+        if (lpRtInvNumKey((string)($r['invoice_number'] ?? '')) === $want) { $found = $r; break; }
+    }
+    if (!$found && count($read['invoices']) === 1) $found = $read['invoices'][0];
+    if (!$found) {
+        $nums = array_map(fn($r) => (string)$r['invoice_number'], $read['invoices']);
+        $out['error'] = 'This file has invoice ' . ($nums ? implode(', ', $nums) : 'numbers that could not be read')
+                      . ', not ' . $inv['invoice_number'] . '.';
+        return $out;
+    }
+
+    $notes = [];
+
+    // The invoice's own date and total, where they are still blank.
+    $date  = (string)($found['invoice_date'] ?? '');
+    $total = (float)($found['total'] ?? 0);
+    $newDate  = ($inv['invoice_date'] ?? '') === '' || $inv['invoice_date'] === null;
+    $newTotal = $inv['total_cost'] === null;
+    if (($newDate && rtIsoDate($date)) || ($newTotal && $total > 0)) {
+        lpRtUpdateInvoice($id, (string)$inv['invoice_number'],
+            $newDate && rtIsoDate($date) ? $date : (string)($inv['invoice_date'] ?? ''),
+            $newTotal && $total > 0 ? $total : $inv['total_cost'],
+            (string)$inv['notes']);
+    } elseif (!$newTotal && $total > 0 && abs((float)$inv['total_cost'] - $total) >= 0.01) {
+        $notes[] = 'The invoice total reads ' . rtMoney($total) . '; ' . rtMoney($inv['total_cost']) . ' is recorded.';
+    }
+
+    // One cost per person per date: a day split between two TTOCs is two
+    // absences on the sheet and one day in the log.
+    $lines = [];
+    foreach ((array)$found['absences'] as $a) {
+        $d = (string)($a['date'] ?? '');
+        $n = trim((string)($a['absent_employee'] ?? ''));
+        if (!rtIsoDate($d) || $n === '') continue;
+        $k = $d . '|' . cgInvNameKey($n);
+        if (!isset($lines[$k])) $lines[$k] = ['date' => $d, 'name' => $n, 'cost' => 0.0];
+        $lines[$k]['cost'] += (float)($a['cost'] ?? 0);
+    }
+    if (!$lines) {
+        $out['error'] = 'No absence lines could be read on invoice ' . $inv['invoice_number'] . '. Enter the costs by hand.';
+        return $out;
+    }
+
+    $entries = lpRtEntries($year);
+    $taken = [];
+    $costed = 0; $attached = 0; $differ = []; $unmatched = []; $onOther = [];
+    foreach ($lines as $l) {
+        // The best name on that date. A surname alone (score 1) is not enough,
+        // and two equally good candidates is not a match.
+        $best = null; $bestScore = 0; $tie = false;
+        foreach ($entries as $e) {
+            if ((string)$e['release_date'] !== $l['date'] || isset($taken[(int)$e['id']])) continue;
+            [$score] = cgInvNameScore($l['name'], (string)$e['member_name']);
+            if ($score > $bestScore) { $best = $e; $bestScore = $score; $tie = false; }
+            elseif ($score === $bestScore && $score > 0) { $tie = true; }
+        }
+        $label = $l['name'] . ' (' . date('M j', strtotime($l['date'])) . ')';
+        if (!$best || $bestScore < 2 || $tie) { $unmatched[] = $label; continue; }
+        if ($best['invoice_id'] && (int)$best['invoice_id'] !== $id) { $onOther[] = $label; continue; }
+        $eid = (int)$best['id'];
+        $taken[$eid] = true;
+
+        if (!$best['invoice_id']) { lpRtSetEntryInvoice($eid, $id); $attached++; }
+        $cost = round($l['cost'], 2);
+        if ($best['cost'] === null) {
+            lpRtUpdateEntry($eid, (string)$best['release_date'], (string)$best['member_name'],
+                            (float)$best['days'], (string)$best['reason'], $cost);
+            $costed++;
+        } elseif (abs((float)$best['cost'] - $cost) >= 0.01) {
+            $differ[] = $label . ' reads ' . rtMoney($cost) . ', ' . rtMoney($best['cost']) . ' is recorded';
+        }
+    }
+
+    $msg = 'Invoice ' . $inv['invoice_number'] . ' read: ' . $costed . ' ' . ($costed === 1 ? 'day' : 'days') . ' costed';
+    if ($attached) $msg .= ', ' . $attached . ' added to the invoice';
+    $msg .= '.';
+    if ($differ)    $notes[] = 'Left as typed: ' . implode('; ', $differ) . '.';
+    if ($onOther)   $notes[] = 'On another invoice already: ' . implode(', ', $onOther) . '.';
+    if ($unmatched) $notes[] = 'Not in this log: ' . implode(', ', $unmatched) . '.';
+    $out['notice'] = trim($msg . ' ' . implode(' ', $notes));
+    return $out;
+}

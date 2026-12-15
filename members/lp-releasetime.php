@@ -181,9 +181,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         if (is_file($f)) @unlink($f);
                     }
                     $notice = trim($notice . ' File attached.');
+                    // Read it straight away: each absence line costs its day.
+                    require_once __DIR__ . '/lp-releasetime-read.php';
+                    $rd = lpRtReadInvoice($id, $year);
+                    if ($rd['error'] !== '') $error  = $rd['error'];
+                    if ($rd['notice'] !== '') $notice = trim($notice . ' ' . $rd['notice']);
                 }
             }
         }
+    }
+
+    if ($action === 'read_invoice') {
+        require_once __DIR__ . '/lp-releasetime-read.php';
+        $rd = lpRtReadInvoice((int)($_POST['invoice_id'] ?? 0), $year);
+        $error  = $rd['error'];
+        $notice = $rd['notice'];
     }
 
     if ($action === 'delete_invoice') {
@@ -667,6 +679,16 @@ function rtMoney($v): string { return $v === null ? '' : '$' . number_format((fl
             <div class="acts">
               <button class="act-btn" onclick="tog('a<?= $iid ?>')">&#9745; Days (<?= count($inv['entries']) ?>)</button>
               <button class="act-btn" onclick="tog('i<?= $iid ?>')">&#x270F; Edit</button>
+              <?php if ($inv['file_path'] !== ''): ?>
+              <form method="POST" style="display:inline;"
+                    onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Reading…';">
+                <?= csrfField() ?>
+                <input type="hidden" name="action"     value="read_invoice">
+                <input type="hidden" name="year"       value="<?= $year ?>">
+                <input type="hidden" name="invoice_id" value="<?= $iid ?>">
+                <button type="submit" class="act-btn">Read invoice</button>
+              </form>
+              <?php endif; ?>
               <form method="POST" style="display:inline;"
                     onsubmit="return confirm('Remove this invoice? Its release days stay in the log and go back to not invoiced.')">
                 <?= csrfField() ?>
