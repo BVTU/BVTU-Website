@@ -202,7 +202,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     $old = lpRtInvoice($id);
                     lpRtSetInvoiceFile($id, $up['path'], $up['name']);
-                    if ($old && $old['file_path'] !== '' && $old['file_path'] !== $up['path']) {
+                    if ($old && $old['file_path'] !== '' && $old['file_path'] !== $up['path']
+                        && !lpRtFileInUse((string)$old['file_path'])) {
                         $f = LP_RT_DIR . basename($old['file_path']);
                         if (is_file($f)) @unlink($f);
                     }
@@ -213,6 +214,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($rd['error'] !== '') $error  = $rd['error'];
                     if ($rd['notice'] !== '') $notice = trim($notice . ' ' . $rd['notice']);
                 }
+            }
+        }
+    }
+
+    /* The district's file is all that is asked for. Its invoice number and
+     * date come off the page, and each line costs its day in the log. */
+    if ($action === 'upload_invoice') {
+        if (empty($_FILES['invoice_file']['name'])) {
+            $error = 'Choose the invoice file first.';
+        } else {
+            $up = rtStoreUpload($_FILES['invoice_file']);
+            if ($up['error'] !== '') {
+                $error = $up['error'];
+            } else {
+                require_once __DIR__ . '/lp-releasetime-read.php';
+                $rd = lpRtImportUpload($up['path'], $up['name'], $year, $member['email']);
+                $error  = $rd['error'];
+                $notice = $rd['notice'];
             }
         }
     }
@@ -412,6 +431,13 @@ function rtMoney($v): string { return $v === null ? '' : '$' . number_format((fl
     .act-btn.danger:hover { background:#fef2f2; border-color:#fecaca; color:#dc2626; }
     .edit-row { display:none; background:#f8fafc; }
     .edit-row.open { display:table-row; }
+    .rt-invs { margin-top:1rem; border-top:1px solid var(--gray-200); }
+    .rt-inv { border-bottom:1px solid var(--gray-200); padding:.55rem 0; }
+    .rt-inv-line { display:flex; gap:.75rem; align-items:center; flex-wrap:wrap; font-size:.9rem; }
+    .rt-inv-line a.act-btn { text-decoration:none; }
+    .rt-inv-edit { display:none; background:#f8fafc; padding:.75rem; margin-top:.5rem; border-radius:8px; }
+    .rt-inv-edit.open { display:block; }
+    .pill.warn { background:#fef3c7; color:#92400e; }
     .empty-row td { text-align:center; color:var(--gray-400); padding:2.5rem; }
   </style>
 </head>
@@ -522,6 +548,9 @@ function rtMoney($v): string { return $v === null ? '' : '$' . number_format((fl
         <tr class="empty-row"><td colspan="7">No release days logged for <?= htmlspecialchars(lpYearLabel($year)) ?> yet.</td></tr>
         <?php endif; ?>
         <?php
+          // Each invoice's file, so its number in the log opens it.
+          $invFile = [];
+          foreach ($invoices as $fi) $invFile[(int)$fi['id']] = (string)$fi['file_path'];
           // How many logged days each invoice carries, for the cost cell.
           $perInvoice = [];
           foreach ($entries as $pe) {
@@ -555,8 +584,12 @@ function rtMoney($v): string { return $v === null ? '' : '$' . number_format((fl
           </td>
           <td>
             <?php if ($e['invoice_id']): ?>
-              <?php $inum = (string)($e['invoice_number'] ?? ''); ?>
-              <?= htmlspecialchars($inum !== '' ? $inum : '#' . (int)$e['invoice_id']) ?>
+              <?php $inum = (string)($e['invoice_number'] ?? '');
+                    $ilab = htmlspecialchars($inum !== '' ? $inum : '#' . (int)$e['invoice_id']);
+                    $ifile = $invFile[(int)$e['invoice_id']] ?? ''; ?>
+              <?= $ifile !== ''
+                  ? '<a href="lp-releasetime-file.php?f=' . urlencode($ifile) . '" target="_blank">' . $ilab . '</a>'
+                  : $ilab ?>
             <?php else: ?>
               <span class="pill none">not invoiced</span>
             <?php endif; ?>
@@ -650,167 +683,91 @@ function rtMoney($v): string { return $v === null ? '' : '$' . number_format((fl
 
   <!-- Invoices -->
   <div class="pcard">
-    <h2>Add a district invoice</h2>
-    <form method="POST" class="f" enctype="multipart/form-data">
+    <h2>District invoices</h2>
+    <form method="POST" class="f" enctype="multipart/form-data"
+          onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Reading…';">
       <?= csrfField() ?>
-      <input type="hidden" name="action" value="add_invoice">
+      <input type="hidden" name="action" value="upload_invoice">
       <input type="hidden" name="year"   value="<?= $year ?>">
-      <div style="display:grid;grid-template-columns:140px 150px 140px 1fr auto;gap:.6rem;align-items:end;">
-        <div><label for="inum">Invoice number</label><input type="text" id="inum" name="invoice_number" required placeholder="e.g. 556"></div>
-        <div><label for="idate">Invoice date</label><input type="date" id="idate" name="invoice_date"></div>
-        <div><label for="icost">Total cost</label><input type="number" id="icost" name="total_cost" step="0.01" min="0" placeholder="leave blank"></div>
-        <div><label for="ifile">Invoice PDF or photo</label><input type="file" id="ifile" name="invoice_file" accept=".pdf,image/*"></div>
+      <div style="display:flex;gap:.6rem;align-items:end;flex-wrap:wrap;">
+        <div style="flex:1;min-width:240px;"><label for="ifile">Invoice PDF or photo</label>
+          <input type="file" id="ifile" name="invoice_file" accept=".pdf,image/*" required></div>
         <div><button type="submit" class="btn btn-primary" style="padding:.5rem 1.1rem;font-size:.9rem;">Add</button></div>
       </div>
     </form>
-  </div>
 
-  <div class="table-wrap" style="margin-bottom:1.5rem;">
-    <table>
-      <thead>
-        <tr>
-          <th>Invoice</th>
-          <th>Dates released</th>
-          <th>Members</th>
-          <th style="text-align:right;">Days</th>
-          <th style="text-align:right;">Cost</th>
-          <th>File</th>
-          <th>Actions</th>
-        </tr>
-      </thead>
-      <tbody>
-        <?php if (!$invoices): ?>
-        <tr class="empty-row"><td colspan="7">No invoices yet. Add one above when the district bills you.</td></tr>
-        <?php endif; ?>
-        <?php foreach ($invoices as $inv): $iid = (int)$inv['id']; ?>
-        <tr>
-          <td style="white-space:nowrap;">
-            <strong><?= htmlspecialchars($inv['invoice_number'] !== '' ? $inv['invoice_number'] : '#' . $iid) ?></strong>
-            <?php if ($inv['invoice_date']): ?>
-              <div class="why"><?= htmlspecialchars(rtDate($inv['invoice_date'])) ?></div>
-            <?php endif; ?>
-          </td>
-          <td><?= htmlspecialchars($inv['dates_text'] !== '' ? $inv['dates_text'] : '—') ?></td>
-          <td><?= htmlspecialchars($inv['names_text'] !== '' ? $inv['names_text'] : '—') ?></td>
-          <td class="num"><?= lpRtDays((float)$inv['days']) ?></td>
-          <td class="num">
-            <?php if ($inv['total_cost'] === null): ?>
-              <span class="pill none">not known</span>
-            <?php else: ?>
-              <?= htmlspecialchars(rtMoney($inv['total_cost'])) ?>
-            <?php endif; ?>
-          </td>
-          <td>
+    <?php if ($invoices): ?>
+    <div class="rt-invs">
+      <?php foreach ($invoices as $inv): $iid = (int)$inv['id']; $nDays = count($inv['entries']); ?>
+      <div class="rt-inv">
+        <div class="rt-inv-line">
+          <strong><?= htmlspecialchars($inv['invoice_number'] !== '' ? $inv['invoice_number'] : '#' . $iid) ?></strong>
+          <?php if ($inv['invoice_date']): ?>
+            <span class="why"><?= htmlspecialchars(rtDate($inv['invoice_date'])) ?></span>
+          <?php endif; ?>
+          <span><?= $inv['total_cost'] === null
+              ? '<span class="pill none">cost not known</span>'
+              : htmlspecialchars(rtMoney($inv['total_cost'])) ?></span>
+          <?php if ($nDays): ?>
+            <span class="why"><?= $nDays ?> <?= $nDays === 1 ? 'day' : 'days' ?></span>
+          <?php else: ?>
+            <span class="pill warn">no days in the log</span>
+          <?php endif; ?>
+          <span class="acts" style="margin-left:auto;">
             <?php if ($inv['file_path'] !== ''): ?>
-              <a href="lp-releasetime-file.php?f=<?= urlencode($inv['file_path']) ?>" target="_blank"
-                 style="font-size:.78rem;color:var(--primary);">View</a>
-            <?php else: ?>
-              <span class="pill none">none</span>
+              <a class="act-btn" href="lp-releasetime-file.php?f=<?= urlencode($inv['file_path']) ?>" target="_blank">View</a>
             <?php endif; ?>
-          </td>
-          <td>
-            <div class="acts">
-              <button class="act-btn" onclick="tog('a<?= $iid ?>')">&#9745; Days (<?= count($inv['entries']) ?>)</button>
-              <button class="act-btn" onclick="tog('i<?= $iid ?>')">&#x270F; Edit</button>
-              <?php if ($inv['file_path'] !== ''): ?>
-              <form method="POST" style="display:inline;"
-                    onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Reading…';">
-                <?= csrfField() ?>
-                <input type="hidden" name="action"     value="read_invoice">
-                <input type="hidden" name="year"       value="<?= $year ?>">
-                <input type="hidden" name="invoice_id" value="<?= $iid ?>">
-                <button type="submit" class="act-btn">Read invoice</button>
-              </form>
-              <?php endif; ?>
-              <form method="POST" style="display:inline;"
-                    onsubmit="return confirm('Remove this invoice? Its release days stay in the log and go back to not invoiced.')">
-                <?= csrfField() ?>
-                <input type="hidden" name="action"     value="delete_invoice">
-                <input type="hidden" name="year"       value="<?= $year ?>">
-                <input type="hidden" name="invoice_id" value="<?= $iid ?>">
-                <button type="submit" class="act-btn danger">&#128465;</button>
-              </form>
+            <button type="button" class="act-btn" onclick="tog('i<?= $iid ?>')">&#x270F; Edit</button>
+            <?php if ($inv['file_path'] !== ''): ?>
+            <form method="POST" style="display:inline;"
+                  onsubmit="var b=this.querySelector('button');b.disabled=true;b.textContent='Reading…';">
+              <?= csrfField() ?>
+              <input type="hidden" name="action"     value="read_invoice">
+              <input type="hidden" name="year"       value="<?= $year ?>">
+              <input type="hidden" name="invoice_id" value="<?= $iid ?>">
+              <button type="submit" class="act-btn">Read again</button>
+            </form>
+            <?php endif; ?>
+            <form method="POST" style="display:inline;"
+                  onsubmit="return confirm('Remove this invoice? Its release days stay in the log and go back to not invoiced.')">
+              <?= csrfField() ?>
+              <input type="hidden" name="action"     value="delete_invoice">
+              <input type="hidden" name="year"       value="<?= $year ?>">
+              <input type="hidden" name="invoice_id" value="<?= $iid ?>">
+              <button type="submit" class="act-btn danger">&#128465;</button>
+            </form>
+          </span>
+        </div>
+
+        <div class="rt-inv-edit" id="row-i<?= $iid ?>">
+          <form method="POST" class="f" enctype="multipart/form-data">
+            <?= csrfField() ?>
+            <input type="hidden" name="action"     value="update_invoice">
+            <input type="hidden" name="year"       value="<?= $year ?>">
+            <input type="hidden" name="invoice_id" value="<?= $iid ?>">
+            <div style="display:grid;grid-template-columns:140px 150px 140px 1fr auto;gap:.6rem;align-items:end;">
+              <div><label>Invoice number</label><input type="text" name="invoice_number" value="<?= htmlspecialchars($inv['invoice_number']) ?>" required></div>
+              <div><label>Invoice date</label><input type="date" name="invoice_date" value="<?= htmlspecialchars((string)$inv['invoice_date']) ?>"></div>
+              <div><label>Cost</label><input type="number" name="total_cost" step="0.01" min="0" value="<?= $inv['total_cost'] === null ? '' : htmlspecialchars($inv['total_cost']) ?>"></div>
+              <div>
+                <label><?= $inv['file_path'] !== '' ? 'Replace file' : 'Attach file' ?></label>
+                <input type="file" name="invoice_file" accept=".pdf,image/*">
+              </div>
+              <div style="display:flex;gap:.35rem;">
+                <button type="submit" class="btn btn-primary" style="padding:.45rem .9rem;font-size:.85rem;">Save</button>
+                <button type="button" class="act-btn" onclick="tog('i<?= $iid ?>')">Cancel</button>
+              </div>
             </div>
-          </td>
-        </tr>
-
-        <!-- attach days -->
-        <tr class="edit-row" id="row-a<?= $iid ?>">
-          <td colspan="7">
-            <form method="POST" class="f">
-              <?= csrfField() ?>
-              <input type="hidden" name="action"     value="attach">
-              <input type="hidden" name="year"       value="<?= $year ?>">
-              <input type="hidden" name="invoice_id" value="<?= $iid ?>">
-              <label>Which release days does this invoice cover?</label>
-              <?php
-                // Days already on this invoice, plus every day not on any other —
-                // a day can only belong to one invoice, so the rest are not offered.
-                $choices = array_filter($entries, function ($e) use ($iid) {
-                    return (int)$e['invoice_id'] === $iid || $e['invoice_id'] === null;
-                });
-              ?>
-              <?php if (!$choices): ?>
-                <p class="hintline">Every logged day is already on another invoice.</p>
-              <?php else: ?>
-              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.35rem;margin:.5rem 0 .75rem;">
-                <?php foreach ($choices as $e): ?>
-                <label style="display:flex;gap:.5rem;align-items:flex-start;font-size:.84rem;
-                              border:1px solid var(--gray-200);border-radius:7px;padding:.45rem .6rem;">
-                  <input type="checkbox" name="entry_ids[]" value="<?= (int)$e['id'] ?>"
-                         <?= (int)$e['invoice_id'] === $iid ? 'checked' : '' ?> style="margin-top:.15rem;">
-                  <span>
-                    <?= htmlspecialchars(rtDate($e['release_date'])) ?> &middot;
-                    <?= htmlspecialchars($e['member_name']) ?>
-                    &middot; <?= lpRtDays((float)$e['days']) ?>d
-                  </span>
-                </label>
-                <?php endforeach; ?>
-              </div>
-              <button type="submit" class="btn btn-primary" style="padding:.45rem .9rem;font-size:.85rem;">Save days</button>
-              <button type="button" class="act-btn" onclick="tog('a<?= $iid ?>')">Cancel</button>
-              <?php endif; ?>
-            </form>
-          </td>
-        </tr>
-
-        <!-- edit invoice -->
-        <tr class="edit-row" id="row-i<?= $iid ?>">
-          <td colspan="7">
-            <form method="POST" class="f" enctype="multipart/form-data">
-              <?= csrfField() ?>
-              <input type="hidden" name="action"     value="update_invoice">
-              <input type="hidden" name="year"       value="<?= $year ?>">
-              <input type="hidden" name="invoice_id" value="<?= $iid ?>">
-              <div style="display:grid;grid-template-columns:140px 150px 140px 1fr auto;gap:.6rem;align-items:end;">
-                <div><label>Invoice number</label><input type="text" name="invoice_number" value="<?= htmlspecialchars($inv['invoice_number']) ?>" required></div>
-                <div><label>Invoice date</label><input type="date" name="invoice_date" value="<?= htmlspecialchars((string)$inv['invoice_date']) ?>"></div>
-                <div><label>Total cost</label><input type="number" name="total_cost" step="0.01" min="0" value="<?= $inv['total_cost'] === null ? '' : htmlspecialchars($inv['total_cost']) ?>"></div>
-                <div>
-                  <label><?= $inv['file_path'] !== '' ? 'Replace file' : 'Attach file' ?></label>
-                  <input type="file" name="invoice_file" accept=".pdf,image/*">
-                </div>
-                <div style="display:flex;gap:.35rem;">
-                  <button type="submit" class="btn btn-primary" style="padding:.45rem .9rem;font-size:.85rem;">Save</button>
-                  <button type="button" class="act-btn" onclick="tog('i<?= $iid ?>')">Cancel</button>
-                </div>
-              </div>
-              <div style="margin-top:.6rem;">
-                <label>Notes</label>
-                <input type="text" name="notes" value="<?= htmlspecialchars((string)$inv['notes']) ?>" placeholder="optional">
-              </div>
-              <?php if ($inv['file_path'] !== ''): ?>
-                <div class="hintline">
-                  Attached: <?= htmlspecialchars($inv['original_name'] ?: $inv['file_path']) ?>.
-                  Uploading another replaces it.
-                </div>
-              <?php endif; ?>
-            </form>
-          </td>
-        </tr>
-        <?php endforeach; ?>
-      </tbody>
-    </table>
+            <div style="margin-top:.6rem;">
+              <label>Notes</label>
+              <input type="text" name="notes" value="<?= htmlspecialchars((string)$inv['notes']) ?>" placeholder="optional">
+            </div>
+          </form>
+        </div>
+      </div>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
   </div>
 
   <!-- Year settings -->

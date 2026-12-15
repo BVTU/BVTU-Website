@@ -75,7 +75,6 @@ function lpRtReadInvoice(int $id, int $year): array {
         $out['error'] = 'The invoice file was replaced while it was being read. Use Read invoice again.';
         return $out;
     }
-    $db = getDB();
 
     // The invoice in the file with this number; or, the file holding only
     // one, that one.
@@ -92,6 +91,17 @@ function lpRtReadInvoice(int $id, int $year): array {
         return $out;
     }
 
+    return lpRtApplyReading($id, $year, $inv, $found);
+}
+
+/**
+ * Match one invoice from a reading ($found) against the year's log and write
+ * what fits. $inv is the invoice as it stands now. Returns ['notice',
+ * 'error', 'days' => how many days in the log are on it afterwards].
+ */
+function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
+    $out = ['notice' => '', 'error' => '', 'days' => 0];
+    $db  = getDB();
     $notes = [];
 
     // One cost per person per date: a day split between two TTOCs is two
@@ -313,5 +323,70 @@ function lpRtReadInvoice(int $id, int $year): array {
     if ($onOther)   $notes[] = 'On another invoice already: ' . implode(', ', $onOther) . '.';
     if ($unmatched) $notes[] = 'Not in this log: ' . implode(', ', $unmatched) . '.';
     $out['notice'] = trim($msg . ' ' . implode(' ', $notes));
+    $q = $db->prepare("SELECT COUNT(*) FROM lp_rt_entries WHERE invoice_id=?");
+    $q->execute([$id]);
+    $out['days'] = (int)$q->fetchColumn();
+    return $out;
+}
+
+/**
+ * A district file, just uploaded and saved as $saved: read it, and for each
+ * invoice in it that belongs to this log, file it and cost its days.
+ *
+ * An invoice belongs here when its number is already this year's (typed on
+ * a day before the bill came) or a line on it matches a logged day. Others —
+ * all collaboration grant teachers, say — are named and not kept. The file
+ * is shared by every invoice kept from it, and deleted when none is.
+ *
+ * Returns ['notice', 'error'], plain text.
+ */
+function lpRtImportUpload(string $saved, string $origName, int $year, string $by): array {
+    $out  = ['notice' => '', 'error' => ''];
+    $path = LP_RT_DIR . basename($saved);
+    $mime = is_file($path) ? (string)@mime_content_type($path) : '';
+    $drop = function () use ($path, $saved) { if (!lpRtFileInUse($saved)) @unlink($path); };
+    if (!in_array($mime, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
+        $drop();
+        $out['error'] = 'That file can\'t be read — upload the invoice as a PDF, or a JPEG or PNG photo.';
+        return $out;
+    }
+
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+    $read = cgReadInvoiceFile($path, $mime);
+    if (isset($read['error'])) { $drop(); $out['error'] = $read['error']; return $out; }
+    if (!$read['invoices']) { $drop(); $out['error'] = 'No invoice could be found in that file.'; return $out; }
+
+    $said = []; $notHere = [];
+    foreach ($read['invoices'] as $r) {
+        $num = trim((string)($r['invoice_number'] ?? ''));
+        if ($num === '') { $notHere[] = 'an invoice with no number'; continue; }
+        $id = lpRtFindInvoice($year, $num);
+        $created = !$id;
+        if ($created) {
+            $d  = (string)($r['invoice_date'] ?? '');
+            $id = lpRtAddInvoice($year, $num, rtIsoDate($d) ? $d : '', null, '', $by);
+        }
+        $before = lpRtInvoice($id);
+        lpRtSetInvoiceFile($id, $saved, $origName);
+        $res = lpRtApplyReading($id, $year, lpRtInvoice($id), $r);
+
+        if ($created && $res['days'] === 0) {
+            // Nothing in this log is on it: not this log's invoice.
+            getDB()->prepare("DELETE FROM lp_rt_invoices WHERE id=?")->execute([$id]);
+            $notHere[] = $num;
+            continue;
+        }
+        // An earlier file this one replaces goes, unless another invoice uses it.
+        $old = (string)($before['file_path'] ?? '');
+        if ($old !== '' && $old !== $saved && !lpRtFileInUse($old)) @unlink(LP_RT_DIR . basename($old));
+        $said[] = $res['error'] !== '' ? 'Invoice ' . $num . ': ' . $res['error'] : $res['notice'];
+    }
+
+    if (!$said) $drop();
+    if ($notHere) {
+        $said[] = ($said ? 'Not for this log, so not kept: ' : 'Nothing in this file is in this log, so nothing was kept: ')
+                . 'invoice ' . implode(', ', $notHere) . '. If its days are not logged yet, log them and upload it again.';
+    }
+    $out['notice'] = implode(' ', $said);
     return $out;
 }
