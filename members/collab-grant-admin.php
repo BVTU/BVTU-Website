@@ -2262,7 +2262,17 @@ $totalDaysApproved = $personDays['approved'];
                     <div class="cg-note quiet" style="margin-top:.3rem;">
                       <?php foreach ($lp['apps'] as $ap): ?>
                         <div>
-                          <a href="?year=<?= (int)$year ?>#app-<?= (int)$ap['id'] ?>">#<?= (int)$ap['id'] ?></a>
+                          <?php /* All, not the default Review: Review lists pending
+                                   grants only, so an approved one had no card to
+                                   land on. A folded grant's card is its primary's. */
+                                $apTo = (int)$ap['id'];
+                                foreach ($allApps as $fa) {
+                                    if ((int)$fa['id'] === $apTo && !empty($fa['duplicate_of'])) {
+                                        $apTo = (int)$fa['duplicate_of'];
+                                        break;
+                                    }
+                                } ?>
+                          <a href="?view=all&amp;year=<?= (int)$year ?>#app-<?= $apTo ?>">#<?= (int)$ap['id'] ?></a>
                           · <?= htmlspecialchars($ap['role']) ?>
                           · <?= htmlspecialchars($ap['status']) ?>
                           · <?php
