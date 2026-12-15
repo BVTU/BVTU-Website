@@ -590,6 +590,18 @@ $records = [
         'members_only'=> false,
     ],
     [
+        // The section page that took Professional Development's place in the
+        // menu (Dec 2026); discovery finds it, this makes it rank and read well.
+        'objectID'    => 'page_working-conditions',
+        'type'        => 'page',
+        'title'       => 'Working Conditions',
+        'description' => 'Class size and remedy, health and safety, reporting an injury, and your right to refuse unsafe work.',
+        'content'     => 'working conditions class size composition remedy health safety injury incident WorkSafeBC refuse unsafe work',
+        'url'         => $baseUrl . '/working-conditions.php',
+        'priority'    => 7,
+        'members_only'=> false,
+    ],
+    [
         'objectID'    => 'page_health-safety',
         'type'        => 'page',
         'title'       => 'Health & Safety',
