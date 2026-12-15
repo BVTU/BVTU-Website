@@ -306,6 +306,32 @@ function lpRtUpdateEntry(int $id, string $date, string $name, float $days,
     }
 }
 
+/**
+ * The year's invoice with this number, or a new one carrying only the number.
+ *
+ * So an invoice number can be typed where the day is logged: the district
+ * often sends the number before the bill, and the date, cost and file are
+ * added on the invoice later. Matched without case or surrounding space, so
+ * "INV-556" typed twice lands on one invoice, not two.
+ */
+function lpRtInvoiceForNumber(int $year, string $number, string $by): int {
+    lpRtEnsureTables();
+    $number = mb_substr(trim($number), 0, 100);
+    $s = getDB()->prepare(
+        "SELECT id FROM lp_rt_invoices WHERE year=? AND LOWER(TRIM(invoice_number))=LOWER(?)
+          ORDER BY id LIMIT 1");
+    $s->execute([$year, $number]);
+    $id = (int)$s->fetchColumn();
+    return $id ?: lpRtAddInvoice($year, $number, '', null, '', $by);
+}
+
+/** Put one day on an invoice, or take it off one (null). */
+function lpRtSetEntryInvoice(int $entryId, ?int $invoiceId): void {
+    lpRtEnsureTables();
+    getDB()->prepare("UPDATE lp_rt_entries SET invoice_id=? WHERE id=?")
+           ->execute([$invoiceId, $entryId]);
+}
+
 function lpRtDeleteEntry(int $id): void {
     lpRtEnsureTables();
     getDB()->prepare("DELETE FROM lp_rt_entries WHERE id=?")->execute([$id]);

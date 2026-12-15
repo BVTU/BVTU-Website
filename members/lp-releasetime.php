@@ -62,8 +62,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                    . ', not ' . lpYearLabel($year)
                    . '. Switch year at the top, or correct the date.';
         } else {
-            lpRtAddEntry($year, $date, $name, $days, $reason, $member['email'], $cost);
+            $eid  = lpRtAddEntry($year, $date, $name, $days, $reason, $member['email'], $cost);
+            $inum = trim($_POST['invoice_number'] ?? '');
             $notice = 'Release day logged.';
+            if ($inum !== '') {
+                lpRtSetEntryInvoice($eid, lpRtInvoiceForNumber($year, $inum, $member['email']));
+                $notice = 'Release day logged on invoice ' . $inum . '.';
+            }
         }
     }
 
@@ -86,6 +91,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                    . '. Entries stay in the year they belong to.';
         } else {
             lpRtUpdateEntry($id, $date, $name, $days, $reason, $cost);
+            // Only touched when the number changed, so saving a day as it
+            // stands never moves it between two invoices that share a number.
+            $inum = trim($_POST['invoice_number'] ?? '');
+            $was  = '';
+            if ($row['invoice_id']) {
+                $cur = lpRtInvoice((int)$row['invoice_id']);
+                $was = $cur ? trim((string)$cur['invoice_number']) : '';
+            }
+            if (mb_strtolower($inum) !== mb_strtolower($was)) {
+                lpRtSetEntryInvoice($id, $inum === ''
+                    ? null : lpRtInvoiceForNumber($year, $inum, $member['email']));
+            }
             $notice = 'Entry updated.';
         }
     }
@@ -410,6 +427,13 @@ function rtMoney($v): string { return $v === null ? '' : '$' . number_format((fl
     </div>
   </div>
 
+  <?php // The year's invoice numbers, offered in both day forms. ?>
+  <datalist id="rt-invoice-numbers">
+    <?php foreach ($invoices as $inv): if (trim((string)$inv['invoice_number']) === '') continue; ?>
+      <option value="<?= htmlspecialchars(trim((string)$inv['invoice_number'])) ?>">
+    <?php endforeach; ?>
+  </datalist>
+
   <!-- Log a release day -->
   <div class="pcard">
     <h2>Log a release day</h2>
@@ -427,11 +451,13 @@ function rtMoney($v): string { return $v === null ? '' : '$' . number_format((fl
               // number nobody charged. ?>
         <div><label for="c">Cost</label><input type="text" id="c" name="cost" inputmode="decimal"
              placeholder="when known" style="width:7.5rem;"></div>
+        <div><label for="iv">Invoice #</label><input type="text" id="iv" name="invoice_number"
+             list="rt-invoice-numbers" maxlength="100" placeholder="when known" style="width:7.5rem;"></div>
         <div><button type="submit" class="btn btn-primary" style="padding:.5rem 1.1rem;font-size:.9rem;">Add</button></div>
       </div>
       <div class="hintline">
         One row per person per day — if three people were released on the same day, that is three rows.
-        Half days are fine. Cost can wait for the invoice.
+        Half days are fine. Cost and invoice number can wait for the invoice.
       </div>
     </form>
   </div>
@@ -502,6 +528,9 @@ function rtMoney($v): string { return $v === null ? '' : '$' . number_format((fl
                      style="width:7.5rem;" placeholder="when known"
                      value="<?= $e['cost'] !== null ? htmlspecialchars(number_format((float)$e['cost'], 2, '.', '')) : '' ?>"></div>
                 <div><label>Reason</label><input type="text" name="reason" value="<?= htmlspecialchars($e['reason']) ?>"></div>
+                <div><label>Invoice #</label><input type="text" name="invoice_number"
+                     list="rt-invoice-numbers" maxlength="100" style="width:7.5rem;" placeholder="when known"
+                     value="<?= htmlspecialchars(trim((string)($e['invoice_number'] ?? ''))) ?>"></div>
                 <div style="display:flex;gap:.35rem;">
                   <button type="submit" class="btn btn-primary" style="padding:.45rem .9rem;font-size:.85rem;">Save</button>
                   <button type="button" class="act-btn" onclick="tog(<?= $eid ?>)">Cancel</button>
