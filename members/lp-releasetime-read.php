@@ -321,7 +321,18 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
     }
     $nowSum = round($nowSum, 2);
     $total  = $inv['total_cost'];
-    $canSet = $nowN > 0 && $nowAll && !$missing && !$near && !$adj;
+    // An unsplit shared subtotal for someone in this log: part of what this
+    // invoice charges them is unknown, so no cost is worked out, and the
+    // invoice is theirs — kept for the cost to be entered by hand.
+    $unresolvedHere = false;
+    foreach ($unresolved as $u) {
+        foreach ($entries as $e) {
+            if ((string)$e['release_date'] !== $u['date']) continue;
+            [$sc] = cgInvNameScore($u['name'], (string)$e['member_name']);
+            if ($sc >= 2) { $unresolvedHere = true; break 2; }
+        }
+    }
+    $canSet = $nowN > 0 && $nowAll && !$missing && !$near && !$adj && !$unresolvedHere;
 
     if ($canSet && $total === null) {
         $db->prepare("UPDATE lp_rt_invoices SET total_cost=? WHERE id=? AND total_cost IS NULL")
@@ -360,16 +371,7 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
     $out['days'] = (int)$q->fetchColumn();
     // Days in the log held back only for a person to check: the invoice is
     // theirs, so it is kept and can be read again once a name is fixed.
-    $out['held'] = (bool)($near || $twice);
-    // An unsplit shared subtotal for someone in this log: the invoice is
-    // theirs, kept for the cost to be entered by hand.
-    foreach ($unresolved as $u) {
-        foreach ($entries as $e) {
-            if ((string)$e['release_date'] !== $u['date']) continue;
-            [$sc] = cgInvNameScore($u['name'], (string)$e['member_name']);
-            if ($sc >= 2) { $out['held'] = true; break 2; }
-        }
-    }
+    $out['held'] = (bool)($near || $twice || $unresolvedHere);
     $out['on_other'] = $onOther;
     return $out;
 }
