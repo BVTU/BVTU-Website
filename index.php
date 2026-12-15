@@ -304,11 +304,11 @@ $member   = $loggedIn ? getMember() : null;
           <span class="card-arrow">What is covered &rarr;</span>
         </a>
 
-        <a href="whats-on.php" class="card">
+        <a href="calendars.php" class="card">
           <div class="card-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
-          <h3>What's On</h3>
-          <p>Seminars, meetings and deadlines on one calendar — and a feed you can add to your phone.</p>
-          <span class="card-arrow">See the calendar &rarr;</span>
+          <h3>School Calendars</h3>
+          <p>The SD54 school year — instructional days, Pro-D days and key dates.</p>
+          <span class="card-arrow">See the calendars &rarr;</span>
         </a>
 
         <a href="library.php" class="card">
