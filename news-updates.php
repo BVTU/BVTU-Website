@@ -1,6 +1,6 @@
 <?php
 /**
- * news-updates.php — the News & Updates section page.
+ * news-updates.php — the BVTU section page.
  *
  * The subject directory from bvtuNavSections() in inc/nav.php, then
  * the election archive: the 2026 trustee election pages lost their only
@@ -21,7 +21,7 @@ $forumDate = ($fs && $fs['event_date'] !== '' && strtotime($fs['event_date']))
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="site-root" content="">
-  <title>News &amp; Updates — Bulkley Valley Teachers' Union</title>
+  <title>BVTU — Bulkley Valley Teachers' Union</title>
   <meta name="description" content="BVTU events and meetings, newsletters, the union and its governance, and the 2026 trustee election archive.">
   <link rel="stylesheet" href="css/style.css?v=<?= @filemtime(__DIR__ . '/css/style.css') ?>">
   <link rel="icon" href="favicon.ico">
@@ -32,7 +32,7 @@ $forumDate = ($fs && $fs['event_date'] !== '' && strtotime($fs['event_date']))
 
   <section class="page-hero">
     <div class="container">
-      <h1>News &amp; Updates</h1>
+      <h1>BVTU</h1>
       <p><?= bvtuNavSections()['news']['intro'] ?></p>
     </div>
   </section>

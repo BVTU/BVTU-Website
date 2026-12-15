@@ -14,7 +14,7 @@ require_once __DIR__ . '/env.php';
  *
  * Six primary items now, in this order and no others (Cody's decision,
  * November 2026): Contract & Benefits, Professional Development, Teaching
- * Resources, News & Updates, TTOCs, and My Dashboard. TTOCs is an audience
+ * Resources, BVTU, TTOCs, and My Dashboard. TTOCs is an audience
  * rather than a topic, the one exception: teachers on call move between
  * schools, need things like the copier login at once, and found their page
  * from the bar on the old site. Search and the logo are utilities, not
@@ -155,12 +155,14 @@ function bvtuNavSections(): array {
         ],
 
         'news' => [
-            'label' => 'News &amp; Updates',
+            // Was "News & Updates" until Dec 2026: the constitution sat under it
+            // where nobody looked. The url stays for bookmarks.
+            'label' => 'BVTU',
             'url'   => 'news-updates.php',
-            'intro' => 'What is coming up, what we have said, and how the union works.',
-            'priority' => ['whats-on.php', 'newsletter-archive.php', 'contact.php'],
+            'intro' => 'How the union works, what is coming up, and how to reach us.',
+            'priority' => ['whats-on.php', 'newsletter-archive.php', 'documents/BVTU-Constitution-and-Bylaws-2026.pdf', 'contact.php'],
             'groups' => [
-                ['label' => 'Updates', 'items' => [
+                ['label' => 'News', 'items' => [
                     ['label' => "What's On", 'url' => 'whats-on.php',
                      'desc'  => 'Union events, meetings and deadlines on one calendar'],
                     ['label' => 'Newsletters', 'url' => 'newsletter-archive.php',
