@@ -425,8 +425,10 @@ function lpRtInvoices(int $year): array {
         $days  = 0.0;
         $dates = [];
         $names = [];
+        $dCost = 0.0; $allCosted = (bool)$rows;
         foreach ($rows as $r) {
             $days += (float)$r['days'];
+            if (($r['cost'] ?? null) === null) $allCosted = false; else $dCost += (float)$r['cost'];
             $d = date('M j', strtotime($r['release_date']));
             if (!in_array($d, $dates, true))                 $dates[] = $d;
             if (!in_array($r['member_name'], $names, true))  $names[] = $r['member_name'];
@@ -435,6 +437,13 @@ function lpRtInvoices(int $year): array {
         $inv['days']        = $days;
         $inv['dates_text']  = implode(', ', $dates);
         $inv['names_text']  = implode(', ', $names);
+        /* What its days add up to, when every one has a cost, and whether
+         * that disagrees with the invoice's own cost. Shown, never fixed:
+         * the gap is a typing slip or an adjustment, and only the invoice
+         * itself says which. */
+        $inv['days_cost']     = $allCosted ? round($dCost, 2) : null;
+        $inv['cost_mismatch'] = $allCosted && $inv['total_cost'] !== null
+                                && abs((float)$inv['total_cost'] - $dCost) >= 0.01;
     }
     unset($inv);
     return $invoices;

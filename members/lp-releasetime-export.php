@@ -50,11 +50,16 @@ $rows       = [];
 $dayTotal   = 0.0;
 $costTotal  = 0.0;
 $noCost     = [];
+$mismatch   = [];
 
 foreach ($invoices as $inv) {
     $num = $inv['invoice_number'] !== '' ? $inv['invoice_number'] : ('#' . (int)$inv['id']);
     $dayTotal += (float)$inv['days'];
     if ($inv['total_cost'] === null) $noCost[] = $num;
+    if (!empty($inv['cost_mismatch'])) {
+        $mismatch[] = $num . ' is $' . number_format((float)$inv['total_cost'], 2)
+                    . ', its days add to $' . number_format((float)$inv['days_cost'], 2);
+    }
     else                             $costTotal += (float)$inv['total_cost'];
 
     /*
@@ -121,6 +126,12 @@ ob_start(); ?>
   <strong>Total release days claimed:</strong> <?= $e(lpRtDays($dayTotal)) ?> &nbsp;
   <strong>Total grant request:</strong> $<?= $e(number_format($costTotal, 2)) ?>
 </div>
+
+<?php if ($mismatch): ?>
+<div class="warn">
+  Check against the invoice before sending: <?= $e(implode('; ', $mismatch)) ?>.
+</div>
+<?php endif; ?>
 
 <?php if ($noCost): ?>
 <div class="warn">

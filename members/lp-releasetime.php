@@ -713,6 +713,9 @@ function rtMoney($v): string { return $v === null ? '' : '$' . number_format((fl
           <?php else: ?>
             <span class="pill warn">no days in the log</span>
           <?php endif; ?>
+          <?php if (!empty($inv['cost_mismatch'])): ?>
+            <span class="pill warn">days add to <?= htmlspecialchars(rtMoney($inv['days_cost'])) ?></span>
+          <?php endif; ?>
           <span class="acts" style="margin-left:auto;">
             <?php if ($inv['file_path'] !== ''): ?>
               <a class="act-btn" href="lp-releasetime-file.php?f=<?= urlencode($inv['file_path']) ?>" target="_blank">View</a>
