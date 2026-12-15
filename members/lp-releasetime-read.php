@@ -131,13 +131,15 @@ function lpRtReadInvoice(int $id, int $year): array {
         if (!$best['invoice_id']) {
             $q = $db->prepare("UPDATE lp_rt_entries SET invoice_id=? WHERE id=? AND invoice_id IS NULL");
             $q->execute([$id, $eid]);
-            if ($q->rowCount()) $attached++;
+            // Taken by another invoice since the log was read: not this one's.
+            if (!$q->rowCount()) { $onOther[] = $label; continue; }
+            $attached++;
         }
         $cost = round($l['cost'], 2);
         $matchedSum += $cost; $matchedAny = true;
         if ($best['cost'] === null && lpRtHasCost()) {
-            $q = $db->prepare("UPDATE lp_rt_entries SET cost=? WHERE id=? AND cost IS NULL");
-            $q->execute([$cost, $eid]);
+            $q = $db->prepare("UPDATE lp_rt_entries SET cost=? WHERE id=? AND invoice_id=? AND cost IS NULL");
+            $q->execute([$cost, $eid, $id]);
             if ($q->rowCount()) $costed++;
         } elseif (abs((float)$best['cost'] - $cost) >= 0.01) {
             $differ[] = $label . ' reads ' . rtMoney($cost) . ', ' . rtMoney($best['cost']) . ' is recorded';

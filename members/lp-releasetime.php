@@ -80,6 +80,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $reason = trim($_POST['reason'] ?? '');
         $cost   = lpRtCost($_POST['cost'] ?? '');
         $row    = $id ? lpRtEntry($id) : null;
+        // A cost box left as the form showed it keeps what the day has now,
+        // so a form opened before an invoice was read doesn't blank its cost.
+        if ($row && $cost !== false && $cost === lpRtCost($_POST['cost_was'] ?? '')) {
+            $cost = ($row['cost'] ?? null) === null ? null : (float)$row['cost'];
+        }
         if ($cost === false) {
             $error = 'That cost could not be read. Figures only — 412.50 or $1,362.25.';
         } elseif (!$row || (int)$row['year'] !== $year) {
@@ -583,7 +588,9 @@ function rtMoney($v): string { return $v === null ? '' : '$' . number_format((fl
                 <div><label>Days</label><input type="number" name="days" value="<?= htmlspecialchars(lpRtDays((float)$e['days'])) ?>" step="0.5" min="0.5" max="20" required></div>
                 <div><label>Cost</label><input type="text" name="cost" inputmode="decimal"
                      style="width:7.5rem;" placeholder="when known"
-                     value="<?= $e['cost'] !== null ? htmlspecialchars(number_format((float)$e['cost'], 2, '.', '')) : '' ?>"></div>
+                     value="<?= $e['cost'] !== null ? htmlspecialchars(number_format((float)$e['cost'], 2, '.', '')) : '' ?>">
+                <input type="hidden" name="cost_was"
+                       value="<?= $e['cost'] !== null ? htmlspecialchars(number_format((float)$e['cost'], 2, '.', '')) : '' ?>"></div>
                 <div><label>Reason</label><input type="text" name="reason" value="<?= htmlspecialchars($e['reason']) ?>"></div>
                 <div><label>Invoice #</label><input type="text" name="invoice_number"
                      list="rt-invoice-numbers" maxlength="100" style="width:7.5rem;" placeholder="when known"
