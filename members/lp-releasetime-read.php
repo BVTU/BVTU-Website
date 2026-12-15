@@ -87,7 +87,7 @@ function lpRtReadInvoice(int $id, int $year): array {
 
     $entries = lpRtEntries($year);
     $taken = [];
-    $costed = 0; $attached = 0; $differ = []; $unmatched = []; $onOther = [];
+    $costed = 0; $attached = 0; $differ = []; $unmatched = []; $onOther = []; $near = [];
     $matchedSum = 0.0; $matchedAny = false;
     foreach ($lines as $l) {
         // The best name on that date. A surname alone (score 1) is not enough,
@@ -103,6 +103,13 @@ function lpRtReadInvoice(int $id, int $year): array {
         }
         $label = $l['name'] . ' (' . date('M j', strtotime($l['date'])) . ')';
         if (!$best || $bestScore < 2 || $tie || isset($taken[(int)$best['id']])) { $unmatched[] = $label; continue; }
+        // Only the same name is applied. One invoice carries people outside
+        // this log, so "John Smith" against a logged "Jane Smith" is a guess:
+        // named back, and correcting the spelling then reading again applies it.
+        if ($bestScore < 3) {
+            $near[] = $label . ' — logged as ' . $best['member_name'];
+            continue;
+        }
         if ($best['invoice_id'] && (int)$best['invoice_id'] !== $id) { $onOther[] = $label; continue; }
         $eid = (int)$best['id'];
         $taken[$eid] = true;
@@ -149,6 +156,7 @@ function lpRtReadInvoice(int $id, int $year): array {
     if ($attached) $msg .= ', ' . $attached . ' added to the invoice';
     $msg .= '.';
     if ($differ)    $notes[] = 'Left as typed: ' . implode('; ', $differ) . '.';
+    if ($near)      $notes[] = 'Names that differ, not applied: ' . implode('; ', $near) . '.';
     if ($onOther)   $notes[] = 'On another invoice already: ' . implode(', ', $onOther) . '.';
     if ($unmatched) $notes[] = 'Not in this log: ' . implode(', ', $unmatched) . '.';
     $out['notice'] = trim($msg . ' ' . implode(' ', $notes));
