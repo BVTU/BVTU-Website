@@ -315,10 +315,11 @@ function cgMatchInvoice(array $read): array {
         // An absence over several dates becomes one row per date, its
         // subtotal split by days; one that can't be split is offered to no
         // grant and named under its invoice instead.
-        $absRows = [];
+        $absRows = []; $unres = [];
         foreach ((array)($inv['absences'] ?? []) as $ab) {
             $pp = cgAbsenceParts($ab);
             if ($pp['unsplit']) {
+                foreach ($pp['dates'] as $x) $unres[] = ['date' => $x, 'name' => (string)($ab['absent_employee'] ?? '')];
                 $invs[count($invs) - 1]['unsplit'][] = trim((string)($ab['absent_employee'] ?? '')) . ': '
                     . cgDatesPhrase($pp['dates']) . ' share $' . number_format((float)($ab['cost'] ?? 0), 2)
                     . ' that could not be split by date';
@@ -334,7 +335,30 @@ function cgMatchInvoice(array $read): array {
                     'hours' => $pp['split'] ? 0.0 : (float)($ab['hours'] ?? 0)]);
             }
         }
+        /* One row per teacher per date. A grant keeps one cost per person
+         * per date, so two lines for the same day (two TTOCs, or a split
+         * share beside another line) are added together first; and a date
+         * with part of its cost in an unsplit subtotal is offered to no
+         * grant, since the rest alone would be saved as the whole day. */
+        $byKey = [];
         foreach ($absRows as $ab) {
+            $t = strtotime((string)($ab['date'] ?? ''));
+            $k = ($t ? date('Y-m-d', $t) : '?' . count($byKey)) . '|' . cgInvNameKey((string)($ab['absent_employee'] ?? ''));
+            $held = false;
+            foreach ($unres as $u) {
+                if ($t && $u['date'] === date('Y-m-d', $t)
+                    && cgInvNameScore((string)($ab['absent_employee'] ?? ''), $u['name'])[0] >= 2) { $held = true; break; }
+            }
+            if ($held) {
+                $rows[] = ['invoice_number' => $num, 'date' => $t ? date('Y-m-d', $t) : '', 'name' => trim((string)($ab['absent_employee'] ?? '')),
+                           'hours' => 0.0, 'cost' => 0.0, 'match' => null];
+                continue;
+            }
+            if (!isset($byKey[$k])) { $byKey[$k] = $ab; continue; }
+            $byKey[$k]['cost']  = round((float)$byKey[$k]['cost'] + (float)($ab['cost'] ?? 0), 2);
+            $byKey[$k]['hours'] = (float)($byKey[$k]['hours'] ?? 0) + (float)($ab['hours'] ?? 0);
+        }
+        foreach ($byKey as $ab) {
             $name = trim((string)($ab['absent_employee'] ?? ''));
             $t    = strtotime((string)($ab['date'] ?? ''));
             $iso  = $t ? date('Y-m-d', $t) : '';
