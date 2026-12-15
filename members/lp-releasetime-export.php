@@ -56,11 +56,12 @@ foreach ($invoices as $inv) {
     $num = $inv['invoice_number'] !== '' ? $inv['invoice_number'] : ('#' . (int)$inv['id']);
     $dayTotal += (float)$inv['days'];
     if ($inv['total_cost'] === null) $noCost[] = $num;
+    else                             $costTotal += (float)$inv['total_cost'];
+    // A warning only: the recorded cost still counts above.
     if (!empty($inv['cost_mismatch'])) {
         $mismatch[] = $num . ' is $' . number_format((float)$inv['total_cost'], 2)
                     . ', its days add to $' . number_format((float)$inv['days_cost'], 2);
     }
-    else                             $costTotal += (float)$inv['total_cost'];
 
     /*
      * The cost is the invoice's own total, as the district billed it. There

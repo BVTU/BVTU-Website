@@ -443,7 +443,7 @@ function lpRtInvoices(int $year): array {
          * itself says which. */
         $inv['days_cost']     = $allCosted ? round($dCost, 2) : null;
         $inv['cost_mismatch'] = $allCosted && $inv['total_cost'] !== null
-                                && abs((float)$inv['total_cost'] - $dCost) >= 0.01;
+                                && (int)round((float)$inv['total_cost'] * 100) !== (int)round($dCost * 100);
     }
     unset($inv);
     return $invoices;
