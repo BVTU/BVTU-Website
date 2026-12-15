@@ -144,6 +144,41 @@ PROMPT;
     return $out;
 }
 
+/**
+ * An absence's cost by date. Usually one date and its subtotal. One absence
+ * can list several dates over one subtotal — Andria Stafford on invoice 652,
+ * Nov 19 and Nov 26 under $1,261.23, one PAY 01 day each — and is split by
+ * those days: same TTOC, same rate, so that is what each date cost. Cents
+ * left over go to the earliest, so the parts add up to the subtotal.
+ *
+ * Returns ['parts' => [Y-m-d => cost], 'dates' => [...], 'split' => bool,
+ * 'unsplit' => bool]. 'unsplit' means several dates whose days do not line
+ * up with them: nothing is divided, and parts is empty.
+ */
+function cgAbsenceParts(array $ab): array {
+    $iso = function ($d) { $t = strtotime((string)$d); return $t ? date('Y-m-d', $t) : ''; };
+    $first = $iso($ab['date'] ?? '');
+    $dates = array_values(array_unique(array_filter(array_map($iso, (array)($ab['dates'] ?? [])))));
+    if ($first !== '' && !in_array($first, $dates, true)) array_unshift($dates, $first);
+    $total = round((float)($ab['cost'] ?? 0), 2);
+    if (count($dates) <= 1) {
+        return ['parts' => $dates ? [$dates[0] => $total] : [], 'dates' => $dates, 'split' => false, 'unsplit' => false];
+    }
+    $units = array_map('floatval', (array)($ab['pay_units'] ?? []));
+    if (count($units) !== count($dates) || min($units) <= 0) {
+        return ['parts' => [], 'dates' => $dates, 'split' => false, 'unsplit' => true];
+    }
+    $sum = array_sum($units); $cents = (int)round($total * 100); $left = $cents; $parts = [];
+    foreach ($dates as $i => $x) { $c = (int)floor($cents * $units[$i] / $sum); $parts[$x] = $c; $left -= $c; }
+    foreach ($dates as $x) { if ($left <= 0) break; $parts[$x]++; $left--; }
+    return ['parts' => array_map(fn($c) => $c / 100, $parts), 'dates' => $dates, 'split' => true, 'unsplit' => false];
+}
+
+/** "Nov 19 and Nov 26" */
+function cgDatesPhrase(array $dates): string {
+    return implode(' and ', array_map(fn($x) => date('M j', strtotime($x)), $dates));
+}
+
 /** "Gail Tendall" and "GailTendall" are the same name; so are case and accents. */
 function cgInvNameKey(string $n): string {
     return str_replace(' ', '', cgNameKey($n));
@@ -275,8 +310,31 @@ function cgMatchInvoice(array $read): array {
             'adjustments'    => array_values(array_filter((array)($inv['adjustments'] ?? []),
                                     fn($x) => trim((string)($x['label'] ?? '')) !== '')),
             'absences'       => count((array)($inv['absences'] ?? [])),
+            'unsplit'        => [],
         ];
+        // An absence over several dates becomes one row per date, its
+        // subtotal split by days; one that can't be split is offered to no
+        // grant and named under its invoice instead.
+        $absRows = [];
         foreach ((array)($inv['absences'] ?? []) as $ab) {
+            $pp = cgAbsenceParts($ab);
+            if ($pp['unsplit']) {
+                $invs[count($invs) - 1]['unsplit'][] = trim((string)($ab['absent_employee'] ?? '')) . ': '
+                    . cgDatesPhrase($pp['dates']) . ' share $' . number_format((float)($ab['cost'] ?? 0), 2)
+                    . ' that could not be split by date';
+                foreach ($pp['dates'] as $x) {
+                    $rows[] = ['invoice_number' => $num, 'date' => $x, 'name' => trim((string)($ab['absent_employee'] ?? '')),
+                               'hours' => 0.0, 'cost' => 0.0, 'match' => null];
+                }
+                continue;
+            }
+            if (!$pp['parts']) { $absRows[] = $ab; continue; }   // no readable date: as before
+            foreach ($pp['parts'] as $x => $c) {
+                $absRows[] = array_merge($ab, ['date' => $x, 'cost' => $c,
+                    'hours' => $pp['split'] ? 0.0 : (float)($ab['hours'] ?? 0)]);
+            }
+        }
+        foreach ($absRows as $ab) {
             $name = trim((string)($ab['absent_employee'] ?? ''));
             $t    = strtotime((string)($ab['date'] ?? ''));
             $iso  = $t ? date('Y-m-d', $t) : '';
