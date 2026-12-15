@@ -152,8 +152,7 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
         // partial figure as the whole day.
         foreach ($unresolved as $u) {
             if ($u['date'] !== (string)$e['release_date']) continue;
-            [$sc] = cgInvNameScore($u['name'], (string)$e['member_name']);
-            if ($sc >= 2) { $blocked[] = $label; return false; }
+            if (cgSamePersonName($u['name'], (string)$e['member_name'])) { $blocked[] = $label; return false; }
         }
         if (!$e['invoice_id']) {
             $q = $db->prepare("UPDATE lp_rt_entries SET invoice_id=? WHERE id=? AND invoice_id IS NULL");
@@ -322,8 +321,7 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
     foreach ($unresolved as $u) {
         foreach ($entries as $e) {
             if ((string)$e['release_date'] !== $u['date']) continue;
-            [$sc] = cgInvNameScore($u['name'], (string)$e['member_name']);
-            if ($sc >= 2) { $unresolvedHere = true; break 2; }
+            if (cgSamePersonName($u['name'], (string)$e['member_name'])) { $unresolvedHere = true; break 2; }
         }
     }
     $canSet = $nowN > 0 && $nowAll && !$missing && !$near && !$adj && !$unresolvedHere;
