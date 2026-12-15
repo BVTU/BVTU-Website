@@ -32,6 +32,11 @@ function lpRtInvNumKey(string $n): string {
     return $digits !== '' ? ltrim($digits, '0') : $n;
 }
 
+/** An Absent Employee the district left empty: "N/A", "none", blank. */
+function lpRtNoName(string $n): bool {
+    return in_array(preg_replace('/[^a-z]/', '', strtolower($n)), ['na', 'none', ''], true);
+}
+
 /**
  * Read invoice $id's file and apply it. Returns ['notice' => string,
  * 'error' => string], both plain text.
@@ -89,6 +94,10 @@ function lpRtReadInvoice(int $id, int $year): array {
     foreach ((array)$found['absences'] as $a) {
         $d = (string)($a['date'] ?? '');
         $n = trim((string)($a['absent_employee'] ?? ''));
+        /* "N/A" means nobody's class was covered: the TTOC is the person
+         * released (a TTOC doing union work), so theirs is the name to match.
+         * Never for the collaboration grant, which matches the absent teacher. */
+        if (lpRtNoName($n)) $n = trim((string)($a['employee'] ?? '')) ?: 'N/A';
         if (!rtIsoDate($d) || $n === '') continue;
         $k = $d . '|' . cgInvNameKey($n);
         if (!isset($lines[$k])) $lines[$k] = ['date' => $d, 'name' => $n, 'cost' => 0.0];
@@ -100,10 +109,68 @@ function lpRtReadInvoice(int $id, int $year): array {
     }
 
     $entries = lpRtEntries($year);
-    $taken = [];
+    $taken = []; $used = []; $notFound = [];
     $costed = 0; $attached = 0; $differ = []; $unmatched = []; $onOther = []; $near = [];
     $matchedAny = false;
-    foreach ($lines as $l) {
+
+    /* Put line $l's cost on day $e (attaching it to this invoice if it is on
+     * none). False when another invoice took the day meanwhile. */
+    $apply = function (array $e, array $l, string $label) use ($db, $id, &$taken, &$attached, &$costed, &$differ, &$matchedAny, &$onOther): bool {
+        $eid = (int)$e['id'];
+        if (!$e['invoice_id']) {
+            $q = $db->prepare("UPDATE lp_rt_entries SET invoice_id=? WHERE id=? AND invoice_id IS NULL");
+            $q->execute([$id, $eid]);
+            if (!$q->rowCount()) { $onOther[] = $label; return false; }
+            $attached++;
+        }
+        $taken[$eid] = true;
+        $matchedAny = true;
+        $cost = round($l['cost'], 2);
+        if (($e['cost'] ?? null) === null && lpRtHasCost()) {
+            $q = $db->prepare("UPDATE lp_rt_entries SET cost=? WHERE id=? AND invoice_id=? AND cost IS NULL");
+            $q->execute([$cost, $eid, $id]);
+            if ($q->rowCount()) $costed++;
+        } elseif (abs((float)$e['cost'] - $cost) >= 0.01) {
+            $differ[] = $label . ' reads ' . rtMoney($cost) . ', ' . rtMoney($e['cost']) . ' is recorded';
+        }
+        return true;
+    };
+    $labelOf = fn(array $l) => $l['name'] . ' (' . date('M j', strtotime($l['date'])) . ')';
+
+    /* First, the days already on this invoice. Putting a day on it says it
+     * is on this bill, so the date leads and the name only has to choose
+     * between lines: "Megan" for a logged "Meaghan" is accepted here. A
+     * date with one line whose Absent Employee is blank ("N/A" — the
+     * district prints that when the release covers no one's class) is that
+     * day's line. A different person's name is never taken. */
+    foreach ($entries as $e) {
+        if ((int)$e['invoice_id'] !== $id) continue;
+        $best = null; $bestScore = 0; $tie = false; $onDate = []; 
+        foreach ($lines as $k => $l) {
+            if ($l['date'] !== (string)$e['release_date'] || isset($used[$k])) continue;
+            $onDate[] = $k;
+            [$score] = cgInvNameScore($l['name'], (string)$e['member_name']);
+            if ($score > $bestScore) { $best = $k; $bestScore = $score; $tie = false; }
+            elseif ($score === $bestScore && $score > 0) { $tie = true; }
+        }
+        $pick = null;
+        if ($best !== null && $bestScore >= 2 && !$tie) {
+            $pick = $best;
+        } elseif (count($onDate) === 1
+                  && lpRtNoName($lines[$onDate[0]]['name'])) {
+            $pick = $onDate[0];
+        }
+        if ($pick === null) {
+            $notFound[] = $e['member_name'] . ' (' . date('M j', strtotime((string)$e['release_date'])) . ')';
+            continue;
+        }
+        $used[$pick] = true;
+        $apply($e, $lines[$pick], $labelOf($lines[$pick]));
+    }
+
+    // Then every other line, against days on no invoice: the same name only.
+    foreach ($lines as $k => $l) {
+        if (isset($used[$k])) continue;
         // The best name on that date. A surname alone (score 1) is not enough,
         // and two equally good candidates is not a match. Days already
         // matched still compete: "Jon Smith" after "John Smith" must not fall
@@ -115,8 +182,9 @@ function lpRtReadInvoice(int $id, int $year): array {
             if ($score > $bestScore) { $best = $e; $bestScore = $score; $tie = false; }
             elseif ($score === $bestScore && $score > 0) { $tie = true; }
         }
-        $label = $l['name'] . ' (' . date('M j', strtotime($l['date'])) . ')';
+        $label = $labelOf($l);
         if (!$best || $bestScore < 2 || $tie || isset($taken[(int)$best['id']])) { $unmatched[] = $label; continue; }
+        if ($best['invoice_id'] && (int)$best['invoice_id'] !== $id) { $onOther[] = $label; continue; }
         // Only the same name is applied. One invoice carries people outside
         // this log, so "John Smith" against a logged "Jane Smith" is a guess:
         // named back, and correcting the spelling then reading again applies it.
@@ -124,26 +192,7 @@ function lpRtReadInvoice(int $id, int $year): array {
             $near[] = $label . ' — logged as ' . $best['member_name'];
             continue;
         }
-        if ($best['invoice_id'] && (int)$best['invoice_id'] !== $id) { $onOther[] = $label; continue; }
-        $eid = (int)$best['id'];
-        $taken[$eid] = true;
-
-        if (!$best['invoice_id']) {
-            $q = $db->prepare("UPDATE lp_rt_entries SET invoice_id=? WHERE id=? AND invoice_id IS NULL");
-            $q->execute([$id, $eid]);
-            // Taken by another invoice since the log was read: not this one's.
-            if (!$q->rowCount()) { $onOther[] = $label; continue; }
-            $attached++;
-        }
-        $cost = round($l['cost'], 2);
-        $matchedAny = true;
-        if ($best['cost'] === null && lpRtHasCost()) {
-            $q = $db->prepare("UPDATE lp_rt_entries SET cost=? WHERE id=? AND invoice_id=? AND cost IS NULL");
-            $q->execute([$cost, $eid, $id]);
-            if ($q->rowCount()) $costed++;
-        } elseif (abs((float)$best['cost'] - $cost) >= 0.01) {
-            $differ[] = $label . ' reads ' . rtMoney($cost) . ', ' . rtMoney($best['cost']) . ' is recorded';
-        }
+        $apply($best, $l, $label);
     }
 
     // Adjustments ("Less 50% for Pro-D Chair") are not applied to any line,
@@ -204,8 +253,7 @@ function lpRtReadInvoice(int $id, int $year): array {
         if ($adj) {
             $notes[] = 'The invoice has adjustments (' . implode('; ', $adj) . '), so its cost was not worked out.';
         } elseif ($missing) {
-            $notes[] = $missing . ' ' . ($missing === 1 ? 'day' : 'days') . ' on this invoice '
-                     . ($missing === 1 ? 'was' : 'were') . ' not found on it, so its cost was not worked out.';
+            $notes[] = 'Its cost was not worked out until every day on it is found.';
         } elseif ($near) {
             $notes[] = 'Its cost was not worked out until the names below are checked.';
         }
@@ -215,6 +263,7 @@ function lpRtReadInvoice(int $id, int $year): array {
     if ($attached) $msg .= ', ' . $attached . ' added to the invoice';
     $msg .= '.';
     if ($differ)    $notes[] = 'Left as typed: ' . implode('; ', $differ) . '.';
+    if ($notFound)  $notes[] = 'On this invoice but not found on it: ' . implode(', ', $notFound) . '.';
     if ($near)      $notes[] = 'Names that differ, not applied: ' . implode('; ', $near) . '.';
     if ($onOther)   $notes[] = 'On another invoice already: ' . implode(', ', $onOther) . '.';
     if ($unmatched) $notes[] = 'Not in this log: ' . implode(', ', $unmatched) . '.';

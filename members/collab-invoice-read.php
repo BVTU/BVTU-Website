@@ -47,10 +47,11 @@ function cgInvoiceSchema(): array {
                             'items' => [
                                 'type' => 'object',
                                 'additionalProperties' => false,
-                                'required' => ['date', 'absent_employee', 'hours', 'cost'],
+                                'required' => ['date', 'absent_employee', 'employee', 'hours', 'cost'],
                                 'properties' => [
                                     'date'            => ['type' => 'string'],
                                     'absent_employee' => ['type' => 'string'],
+                                    'employee'        => ['type' => 'string'],
                                     'hours'           => ['type' => 'number'],
                                     'cost'            => ['type' => 'number'],
                                 ],
@@ -95,7 +96,8 @@ For each invoice, return its number, its date as YYYY-MM-DD, its description and
 
 Then list every absence on its attached sheet. An absence starts with a Date and an "Absent Employee" — the teacher who was released — followed by several pay and benefit lines for the substitute (the "Employee Name" column), and ends with a subtotal for that absence. For each absence give:
 - date: the absence date, as YYYY-MM-DD
-- absent_employee: the Absent Employee's name exactly as printed, first name then last (not the substitute's name)
+- absent_employee: the Absent Employee's name exactly as printed, first name then last (not the substitute's name). If it is printed as N/A or left blank, give "N/A".
+- employee: the substitute's name from the Employee Name column, first name then last
 - hours: the Hours on its PAY 01 line, or 0 if there is none
 - cost: the absence's subtotal (pay plus benefits), as a number
 
