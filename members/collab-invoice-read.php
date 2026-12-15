@@ -180,6 +180,15 @@ function cgDatesPhrase(array $dates): string {
     return implode(' and ', array_map(fn($x) => date('M j', strtotime($x)), $dates));
 }
 
+/** Two spellings of one person: the same name, or at most two letters apart
+ *  ("Megan"/"Meaghan"). Not a shared surname and initial — Jane and John
+ *  Smith are two people. */
+function cgSamePersonName(string $a, string $b): bool {
+    $a = cgInvNameKey($a); $b = cgInvNameKey($b);
+    if ($a === '' || $b === '') return false;
+    return $a === $b || (min(strlen($a), strlen($b)) > 5 && levenshtein($a, $b) <= 2);
+}
+
 /** "Gail Tendall" and "GailTendall" are the same name; so are case and accents. */
 function cgInvNameKey(string $n): string {
     return str_replace(' ', '', cgNameKey($n));
@@ -349,7 +358,7 @@ function cgMatchInvoice(array $read): array {
             $held = false;
             foreach ($unres as $u) {
                 if ($t && $u['date'] === date('Y-m-d', $t)
-                    && cgInvNameScore((string)($ab['absent_employee'] ?? ''), $u['name'])[0] >= 2) { $held = true; break; }
+                    && cgSamePersonName((string)($ab['absent_employee'] ?? ''), $u['name'])) { $held = true; break; }
             }
             if ($held) {
                 $rows[] = ['invoice_number' => $num, 'date' => $t ? date('Y-m-d', $t) : '', 'name' => trim((string)($ab['absent_employee'] ?? '')),
