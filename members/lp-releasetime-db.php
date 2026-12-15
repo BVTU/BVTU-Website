@@ -317,12 +317,14 @@ function lpRtUpdateEntry(int $id, string $date, string $name, float $days,
 function lpRtInvoiceForNumber(int $year, string $number, string $by): int {
     lpRtEnsureTables();
     $number = mb_substr(trim($number), 0, 100);
-    $s = getDB()->prepare(
-        "SELECT id FROM lp_rt_invoices WHERE year=? AND LOWER(TRIM(invoice_number))=LOWER(?)
-          ORDER BY id LIMIT 1");
-    $s->execute([$year, $number]);
-    $id = (int)$s->fetchColumn();
-    return $id ?: lpRtAddInvoice($year, $number, '', null, '', $by);
+    // Compared in PHP: LOWER() on a column against a bound parameter can fail
+    // on a collation mismatch, after the day itself has already been saved.
+    $s = getDB()->prepare("SELECT id, invoice_number FROM lp_rt_invoices WHERE year=? ORDER BY id");
+    $s->execute([$year]);
+    foreach ($s->fetchAll() as $r) {
+        if (mb_strtolower(trim((string)$r['invoice_number'])) === mb_strtolower($number)) return (int)$r['id'];
+    }
+    return lpRtAddInvoice($year, $number, '', null, '', $by);
 }
 
 /** Put one day on an invoice, or take it off one (null). */
