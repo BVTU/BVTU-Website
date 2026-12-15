@@ -91,19 +91,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                    . '. Entries stay in the year they belong to.';
         } else {
             lpRtUpdateEntry($id, $date, $name, $days, $reason, $cost);
-            // Only touched when the number changed, so saving a day as it
-            // stands never moves it between two invoices that share a number.
-            $inum = trim($_POST['invoice_number'] ?? '');
-            $was  = '';
-            if ($row['invoice_id']) {
-                $cur = lpRtInvoice((int)$row['invoice_id']);
-                $was = $cur ? trim((string)$cur['invoice_number']) : '';
-            }
-            if (mb_strtolower($inum) !== mb_strtolower($was)) {
-                lpRtSetEntryInvoice($id, $inum === ''
-                    ? null : lpRtInvoiceForNumber($year, $inum, $member['email']));
-            }
+            /* Only touched when the field was changed from what the form
+             * showed, so saving a day as it stands never moves it. And only
+             * if the day is still where the form saw it: a form left open
+             * while an invoice was read must not undo that. */
+            $inum  = trim($_POST['invoice_number'] ?? '');
+            $shown = trim($_POST['invoice_was'] ?? '');
             $notice = 'Entry updated.';
+            if (mb_strtolower($inum) !== mb_strtolower($shown)) {
+                $now = '';
+                if ($row['invoice_id']) {
+                    $cur = lpRtInvoice((int)$row['invoice_id']);
+                    $now = $cur ? trim((string)$cur['invoice_number']) : '';
+                }
+                if (mb_strtolower($now) !== mb_strtolower($shown)) {
+                    $error  = 'The day was saved, but its invoice changed since this page was opened, '
+                            . 'so the invoice number was left as ' . ($now !== '' ? $now : 'none') . '. Reload and check it.';
+                } else {
+                    lpRtSetEntryInvoice($id, $inum === ''
+                        ? null : lpRtInvoiceForNumber($year, $inum, $member['email']));
+                }
+            }
         }
     }
 
@@ -566,7 +574,9 @@ function rtMoney($v): string { return $v === null ? '' : '$' . number_format((fl
                 <div><label>Reason</label><input type="text" name="reason" value="<?= htmlspecialchars($e['reason']) ?>"></div>
                 <div><label>Invoice #</label><input type="text" name="invoice_number"
                      list="rt-invoice-numbers" maxlength="100" style="width:7.5rem;" placeholder="when known"
-                     value="<?= htmlspecialchars(trim((string)($e['invoice_number'] ?? ''))) ?>"></div>
+                     value="<?= htmlspecialchars(trim((string)($e['invoice_number'] ?? ''))) ?>">
+                <input type="hidden" name="invoice_was"
+                       value="<?= htmlspecialchars(trim((string)($e['invoice_number'] ?? ''))) ?>"></div>
                 <div style="display:flex;gap:.35rem;">
                   <button type="submit" class="btn btn-primary" style="padding:.45rem .9rem;font-size:.85rem;">Save</button>
                   <button type="button" class="act-btn" onclick="tog(<?= $eid ?>)">Cancel</button>

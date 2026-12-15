@@ -137,12 +137,22 @@ function lpRtReadInvoice(int $id, int $year): array {
     // The invoice's date, and its cost to this log, where still blank.
     $date    = (string)($found['invoice_date'] ?? '');
     $newDate = ($inv['invoice_date'] ?? '') === '' || $inv['invoice_date'] === null;
-    $newCost = $inv['total_cost'] === null && $matchedAny && !$adj;
+    // And only when every day on this invoice was found on it: a partial sum
+    // saved as the invoice's cost would understate the claim.
+    $missing = 0;
+    foreach ($entries as $e) {
+        if ((int)$e['invoice_id'] === $id && !isset($taken[(int)$e['id']])) $missing++;
+    }
+    $newCost = $inv['total_cost'] === null && $matchedAny && !$adj && !$missing;
     if (($newDate && rtIsoDate($date)) || $newCost) {
         lpRtUpdateInvoice($id, (string)$inv['invoice_number'],
             $newDate && rtIsoDate($date) ? $date : (string)($inv['invoice_date'] ?? ''),
             $newCost ? round($matchedSum, 2) : $inv['total_cost'],
             (string)$inv['notes']);
+    }
+    if ($missing && $inv['total_cost'] === null && $matchedAny) {
+        $notes[] = $missing . ' ' . ($missing === 1 ? 'day' : 'days') . ' on this invoice '
+                 . ($missing === 1 ? 'was' : 'were') . ' not found on it, so its cost was not filled in.';
     }
     if ($adj) {
         $notes[] = 'The invoice has adjustments (' . implode('; ', $adj) . '), so its cost was not filled in'
