@@ -14,8 +14,8 @@ require_once __DIR__ . '/env.php';
  *
  * Six primary items now, in this order and no others (Cody's decision,
  * November 2026; Working Conditions replaced Professional Development in
- * December): Contract & Benefits, Working Conditions, Teaching
- * Resources, BVTU, TTOCs, and My Dashboard. TTOCs is an audience
+ * December, and the order changed to this): Contract & Benefits, Working
+ * Conditions, BVTU, TTOCs, Teaching Resources, and My Dashboard. TTOCs is an audience
  * rather than a topic, the one exception: teachers on call move between
  * schools, need things like the copier login at once, and found their page
  * from the bar on the old site. Search and the logo are utilities, not
@@ -124,33 +124,13 @@ function bvtuNavSections(): array {
             ],
         ],
 
-        'teaching' => [
-            'label' => 'Teaching Resources',
-            'url'   => 'library.php',
-            'intro' => 'Classroom material shared by members and picked out by the BVTU.',
-            'priority' => ['library.php', 'curated.php', 'library-saved.php'],
-            'items' => [
-                ['label' => 'Resource Library', 'url' => 'library.php',
-                 'desc'  => 'Lesson plans, units and rubrics shared by BVTU members',
-                 'files' => ['library-resource.php']],
-                ['label' => 'Curated Resources', 'url' => 'curated.php',
-                 'desc'  => 'Outside resources picked out by the BVTU'],
-                ['label' => 'Saved resources', 'url' => 'library-saved.php',
-                 'desc'  => 'The library resources you have saved',
-                 'access' => 'union'],
-                ['label' => 'Share a resource', 'url' => 'library-upload.php',
-                 'desc'  => 'Add your own lesson plan or unit to the library',
-                 'access' => 'union', 'files' => ['library-edit.php']],
-            ],
-        ],
-
         'news' => [
             // Was "News & Updates" until Dec 2026: the constitution sat under it
             // where nobody looked. The url stays for bookmarks.
             'label' => 'BVTU',
             'url'   => 'news-updates.php',
             'intro' => 'How the union works, what is coming up, Pro-D, and how to reach us.',
-            'priority' => ['whats-on.php', 'calendars.php', 'newsletter-archive.php', 'prod.php', 'documents/BVTU-Constitution-and-Bylaws-2026.pdf'],
+            'priority' => ['collab-grant.php', 'calendars.php', 'newsletter-archive.php', 'prod.php', 'documents/BVTU-Constitution-and-Bylaws-2026.pdf'],
             'groups' => [
                 ['label' => 'News', 'items' => [
                     ['label' => "What's On", 'url' => 'whats-on.php',
@@ -220,6 +200,26 @@ function bvtuNavSections(): array {
                  'desc'  => 'Your five days, how to take one, and day 21'],
                 ['label' => 'Benefits &amp; release time', 'url' => 'ttoc-benefits.php',
                  'desc'  => 'Health and dental, district committees, union release'],
+            ],
+        ],
+
+        'teaching' => [
+            'label' => 'Teaching Resources',
+            'url'   => 'library.php',
+            'intro' => 'Classroom material shared by members and picked out by the BVTU.',
+            'priority' => ['library.php', 'curated.php', 'library-saved.php'],
+            'items' => [
+                ['label' => 'Resource Library', 'url' => 'library.php',
+                 'desc'  => 'Lesson plans, units and rubrics shared by BVTU members',
+                 'files' => ['library-resource.php']],
+                ['label' => 'Curated Resources', 'url' => 'curated.php',
+                 'desc'  => 'Outside resources picked out by the BVTU'],
+                ['label' => 'Saved resources', 'url' => 'library-saved.php',
+                 'desc'  => 'The library resources you have saved',
+                 'access' => 'union'],
+                ['label' => 'Share a resource', 'url' => 'library-upload.php',
+                 'desc'  => 'Add your own lesson plan or unit to the library',
+                 'access' => 'union', 'files' => ['library-edit.php']],
             ],
         ],
     ];
