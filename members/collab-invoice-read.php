@@ -274,8 +274,8 @@ function cgMatchInvoice(array $read): array {
     $years = [];
     foreach ($read['invoices'] as $inv) {
         foreach ((array)($inv['absences'] ?? []) as $ab) {
-            $t = strtotime((string)($ab['date'] ?? ''));
-            if ($t) $years[cgYearOfDate(date('Y-m-d', $t))] = true;
+            // Every date of the absence: a shared subtotal can cross June.
+            foreach (cgAbsenceParts($ab)['dates'] as $x) $years[cgYearOfDate($x)] = true;
         }
     }
 
