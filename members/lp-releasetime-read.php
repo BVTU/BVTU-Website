@@ -109,7 +109,7 @@ function lpRtReadInvoice(int $id, int $year): array {
     }
 
     $entries = lpRtEntries($year);
-    $taken = []; $used = []; $notFound = [];
+    $taken = []; $used = []; $notFound = []; $twice = [];
     $costed = 0; $attached = 0; $differ = []; $unmatched = []; $onOther = []; $near = [];
     $matchedAny = false;
 
@@ -152,33 +152,46 @@ function lpRtReadInvoice(int $id, int $year): array {
             }
         }
     }
+    // Best score line $k gets from any day in the log other than $skipId.
+    $elsewhere = function (string $k, int $skipId) use ($entries, $lines): int {
+        $top = 0;
+        foreach ($entries as $o) {
+            if ((int)$o['id'] === $skipId || (string)$o['release_date'] !== $lines[$k]['date']) continue;
+            [$v] = cgInvNameScore($lines[$k]['name'], (string)$o['member_name']);
+            $top = max($top, $v);
+        }
+        return $top;
+    };
+    /* Every round needs one day and one line that fit only each other.
+     * Where two days could take a line, or a day two lines, neither is
+     * taken: order on the page never decides whose cost it is. */
     $pickOf = [];
+    $round = function (callable $fits) use (&$mine, &$pickOf, &$used, $lines) {
+        $want = [];
+        foreach ($mine as $i => $e) {
+            if (isset($pickOf[$i])) continue;
+            $c = array_values(array_filter(array_keys($lines), fn($k) => !isset($used[$k]) && $fits($i, $k)));
+            if (count($c) === 1) $want[$i] = $c[0];
+            elseif (count($c) > 1) $want[$i] = null;
+        }
+        $claims = array_count_values(array_map('strval', array_filter($want, fn($k) => $k !== null)));
+        foreach ($want as $i => $k) {
+            if ($k !== null && $claims[(string)$k] === 1) { $pickOf[$i] = $k; $used[$k] = true; }
+        }
+    };
     // Identical names first, so a near one can never take another's line.
-    foreach ($mine as $i => $e) {
-        $c = array_keys(array_filter($score[$i] ?? [], fn($v) => $v === 3));
-        $c = array_values(array_filter($c, fn($k) => !isset($used[$k])));
-        if (count($c) === 1) { $pickOf[$i] = $c[0]; $used[$c[0]] = true; }
-    }
-    // Then a near spelling, only when it fits one line and that line fits
-    // no other day still open.
-    foreach ($mine as $i => $e) {
-        if (isset($pickOf[$i])) continue;
-        $c = array_values(array_filter(array_keys(array_filter($score[$i] ?? [], fn($v) => $v === 2)),
-                                       fn($k) => !isset($used[$k])));
-        if (count($c) !== 1) continue;
+    $round(fn($i, $k) => ($score[$i][$k] ?? 0) === 3);
+    // Then a near spelling, unless any other day in the log fits that line
+    // as well or better.
+    $round(fn($i, $k) => ($score[$i][$k] ?? 0) === 2 && $elsewhere($k, (int)$mine[$i]['id']) < 2);
+    // Last, a date whose only line names nobody, and only one day on it here.
+    $round(function ($i, $k) use ($score, $lines, $mine, $pickOf) {
+        if (!array_key_exists($k, $score[$i] ?? []) || count($score[$i]) !== 1 || !lpRtNoName($lines[$k]['name'])) return false;
         foreach ($mine as $j => $o) {
-            if ($j !== $i && !isset($pickOf[$j]) && ($score[$j][$c[0]] ?? 0) >= 2) continue 2;
+            if ($j !== $i && !isset($pickOf[$j]) && (string)$o['release_date'] === $lines[$k]['date']) return false;
         }
-        $pickOf[$i] = $c[0]; $used[$c[0]] = true;
-    }
-    // Last, a date whose only line names nobody at all.
-    foreach ($mine as $i => $e) {
-        if (isset($pickOf[$i])) continue;
-        $c = array_keys($score[$i] ?? []);
-        if (count($c) === 1 && !isset($used[$c[0]]) && lpRtNoName($lines[$c[0]]['name'])) {
-            $pickOf[$i] = $c[0]; $used[$c[0]] = true;
-        }
-    }
+        return true;
+    });
     foreach ($mine as $i => $e) {
         if (!isset($pickOf[$i])) {
             $notFound[] = $e['member_name'] . ' (' . date('M j', strtotime((string)$e['release_date'])) . ')';
@@ -202,7 +215,8 @@ function lpRtReadInvoice(int $id, int $year): array {
             elseif ($score === $bestScore && $score > 0) { $tie = true; }
         }
         $label = $labelOf($l);
-        if (!$best || $bestScore < 2 || $tie || isset($taken[(int)$best['id']])) { $unmatched[] = $label; continue; }
+        if ($best && $bestScore >= 2 && $tie) { $twice[] = $label; continue; }
+        if (!$best || $bestScore < 2 || isset($taken[(int)$best['id']])) { $unmatched[] = $label; continue; }
         if ($best['invoice_id'] && (int)$best['invoice_id'] !== $id) { $onOther[] = $label; continue; }
         // Only the same name is applied. One invoice carries people outside
         // this log, so "John Smith" against a logged "Jane Smith" is a guess:
@@ -283,6 +297,7 @@ function lpRtReadInvoice(int $id, int $year): array {
     $msg .= '.';
     if ($differ)    $notes[] = 'Left as typed: ' . implode('; ', $differ) . '.';
     if ($notFound)  $notes[] = 'On this invoice but not found on it: ' . implode(', ', $notFound) . '.';
+    if ($twice)     $notes[] = 'Fits more than one day, not applied: ' . implode(', ', $twice) . '.';
     if ($near)      $notes[] = 'Names that differ, not applied: ' . implode('; ', $near) . '.';
     if ($onOther)   $notes[] = 'On another invoice already: ' . implode(', ', $onOther) . '.';
     if ($unmatched) $notes[] = 'Not in this log: ' . implode(', ', $unmatched) . '.';
