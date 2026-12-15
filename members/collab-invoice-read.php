@@ -152,7 +152,7 @@ PROMPT;
  * left over go to the earliest, so the parts add up to the subtotal.
  *
  * Returns ['parts' => [Y-m-d => cost], 'dates' => [...], 'split' => bool,
- * 'unsplit' => bool]. 'unsplit' means several dates whose days do not line
+ * 'unsplit' => bool], and on a split 'units' => [Y-m-d => PAY 01 days]. 'unsplit' means several dates whose days do not line
  * up with them: nothing is divided, and parts is empty.
  */
 function cgAbsenceParts(array $ab): array {
@@ -171,7 +171,8 @@ function cgAbsenceParts(array $ab): array {
     $sum = array_sum($units); $cents = (int)round($total * 100); $left = $cents; $parts = [];
     foreach ($dates as $i => $x) { $c = (int)floor($cents * $units[$i] / $sum); $parts[$x] = $c; $left -= $c; }
     foreach ($dates as $x) { if ($left <= 0) break; $parts[$x]++; $left--; }
-    return ['parts' => array_map(fn($c) => $c / 100, $parts), 'dates' => $dates, 'split' => true, 'unsplit' => false];
+    return ['parts' => array_map(fn($c) => $c / 100, $parts), 'dates' => $dates, 'split' => true, 'unsplit' => false,
+            'units' => array_combine($dates, $units)];
 }
 
 /** "Nov 19 and Nov 26" */
@@ -332,7 +333,8 @@ function cgMatchInvoice(array $read): array {
             if (!$pp['parts']) { $absRows[] = $ab; continue; }   // no readable date: as before
             foreach ($pp['parts'] as $x => $c) {
                 $absRows[] = array_merge($ab, ['date' => $x, 'cost' => $c,
-                    'hours' => $pp['split'] ? 0.0 : (float)($ab['hours'] ?? 0)]);
+                    // A split date's own PAY 01 quantity, so a half day still reads as one.
+                    'hours' => $pp['split'] ? (float)$pp['units'][$x] : (float)($ab['hours'] ?? 0)]);
             }
         }
         /* One row per teacher per date. A grant keeps one cost per person
