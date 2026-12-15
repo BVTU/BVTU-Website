@@ -42,6 +42,8 @@ require_once __DIR__ . '/env.php';
  *
  * Each item:
  *   label   menu text (HTML-safe as written: entities, no tags)
+ *   menu    dropdown text, when it should differ from the label the section
+ *           page shows under its group heading
  *   url     site-relative, or absolute for another site
  *   desc    one short line under the label — several of these names are ours
  *           rather than the member's ("LOU", "remedy", "Atrieve"), and a menu
@@ -148,7 +150,7 @@ function bvtuNavSections(): array {
             'label' => 'BVTU',
             'url'   => 'news-updates.php',
             'intro' => 'How the union works, what is coming up, Pro-D, and how to reach us.',
-            'priority' => ['whats-on.php', 'calendars.php', 'newsletter-archive.php', 'documents/BVTU-Constitution-and-Bylaws-2026.pdf', 'contact.php'],
+            'priority' => ['whats-on.php', 'calendars.php', 'newsletter-archive.php', 'prod.php', 'documents/BVTU-Constitution-and-Bylaws-2026.pdf'],
             'groups' => [
                 ['label' => 'News', 'items' => [
                     ['label' => "What's On", 'url' => 'whats-on.php',
@@ -167,6 +169,7 @@ function bvtuNavSections(): array {
                 // 'group').
                 ['label' => 'Professional development', 'items' => [
                     ['label' => 'Pro-D policy &amp; funding', 'url' => 'prod.php',
+                     'menu'  => 'Professional Development',
                      'desc'  => 'What the Pro-D committee funds, and how to claim'],
                     ['label' => 'Collaboration Grant', 'url' => 'collab-grant.php',
                      'desc'  => 'Release days to plan with a colleague',
@@ -387,7 +390,7 @@ function bvtuNav(array $o = []): void {
                       $ext     = !empty($it['ext']);
                       $current = !$inPortal && bvtuNavItemIsCurrent($it, $file);
                     ?>
-                  <li><a href="<?= $h(bvtuNavHref($it['url'], $base)) ?>"<?= $ext ? ' target="_blank" rel="noopener"' : '' ?><?= $current ? ' class="active" aria-current="page"' : '' ?>><?= $it['label'] ?><?= bvtuNavAccessTag($it) ?><?= $ext ? '<span class="sr-only"> (opens in a new tab)</span>' : '' ?></a></li>
+                  <li><a href="<?= $h(bvtuNavHref($it['url'], $base)) ?>"<?= $ext ? ' target="_blank" rel="noopener"' : '' ?><?= $current ? ' class="active" aria-current="page"' : '' ?>><?= $it['menu'] ?? $it['label'] ?><?= bvtuNavAccessTag($it) ?><?= $ext ? '<span class="sr-only"> (opens in a new tab)</span>' : '' ?></a></li>
                   <?php endforeach; ?>
                   <li class="dropdown-more"><a href="<?= $h(bvtuNavHref($sec['url'], $base)) ?>">Explore all<span class="sr-only"> <?= $sec['label'] ?></span> <span aria-hidden="true">&rarr;</span></a></li>
                 </ul>
