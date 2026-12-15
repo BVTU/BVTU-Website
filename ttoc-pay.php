@@ -2,7 +2,7 @@
 require_once __DIR__ . '/inc/ttoc-page.php';
 ttocPageStart('Call-Out & Pro-D Pay',
     'TTOC call-out rates in SD54, and when TTOCs are paid for Pro-D days.',
-    'Morning and afternoon call-out rates, and when a Pro-D day is paid.');
+    'Elementary and secondary call-out rates, and when a Pro-D day is paid.');
 ?>
 
       <!-- ── Call-Out Rates ─────────────────────────────────────── -->
@@ -12,6 +12,7 @@ ttocPageStart('Call-Out & Pro-D Pay',
           Call-Out Compensation
         </div>
         <p>When you are called out for only part of the day, your compensation is prorated as follows:</p>
+        <h3 class="callout-group">Elementary</h3>
         <div class="callout-cards">
           <div class="callout-card primary">
             <div class="callout-pct">0.60</div>
@@ -22,6 +23,19 @@ ttocPageStart('Call-Out & Pro-D Pay',
             <div class="callout-pct">0.40</div>
             <div class="callout-time">Afternoon Call-Out</div>
             <div class="callout-desc">Called in for the afternoon only — you receive 40% of your daily rate.</div>
+          </div>
+        </div>
+        <h3 class="callout-group">Secondary</h3>
+        <div class="callout-cards">
+          <div class="callout-card primary">
+            <div class="callout-pct">0.25</div>
+            <div class="callout-time">Per Block</div>
+            <div class="callout-desc">Paid by the block — each block you teach is 25% of your daily rate.</div>
+          </div>
+          <div class="callout-card">
+            <div class="callout-pct">2 blocks</div>
+            <div class="callout-time">Minimum Call-Out</div>
+            <div class="callout-desc">You shouldn't be called out for fewer than 2 blocks.</div>
           </div>
         </div>
       </div>
