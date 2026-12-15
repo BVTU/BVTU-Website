@@ -480,14 +480,35 @@ function rtMoney($v): string { return $v === null ? '' : '$' . number_format((fl
         <?php if (!$entries): ?>
         <tr class="empty-row"><td colspan="7">No release days logged for <?= htmlspecialchars(lpYearLabel($year)) ?> yet.</td></tr>
         <?php endif; ?>
+        <?php
+          // How many logged days each invoice carries, for the cost cell.
+          $perInvoice = [];
+          foreach ($entries as $pe) {
+              if ($pe['invoice_id']) $perInvoice[(int)$pe['invoice_id']] = ($perInvoice[(int)$pe['invoice_id']] ?? 0) + 1;
+          }
+        ?>
         <?php foreach ($entries as $e): $eid = (int)$e['id']; ?>
         <tr>
           <td style="white-space:nowrap;"><?= htmlspecialchars(rtDate($e['release_date'])) ?></td>
           <td><?= htmlspecialchars($e['member_name']) ?></td>
           <td class="num"><?= lpRtDays((float)$e['days']) ?></td>
-          <td class="num"><?= $e['cost'] !== null
-              ? '$' . number_format((float)$e['cost'], 2)
-              : '<span style="color:var(--gray-300);">—</span>' ?></td>
+          <td class="num"><?php
+              /* A day with no cost of its own, on a costed invoice, shows the
+               * invoice's figure: all of it when it is the only day, otherwise
+               * as the total it is part of. Never an even share — TTOC rates
+               * differ, so a split is a number nobody charged. */
+              $invN = $e['invoice_id'] ? ($perInvoice[(int)$e['invoice_id']] ?? 0) : 0;
+              if ($e['cost'] !== null) {
+                  echo '$' . number_format((float)$e['cost'], 2);
+              } elseif ($e['invoice_id'] && $e['total_cost'] !== null && $invN === 1) {
+                  echo '$' . number_format((float)$e['total_cost'], 2);
+              } elseif ($e['invoice_id'] && $e['total_cost'] !== null) {
+                  echo '<span style="color:var(--gray-500);font-weight:400;">part of $'
+                     . number_format((float)$e['total_cost'], 2) . '</span>';
+              } else {
+                  echo '<span style="color:var(--gray-300);">—</span>';
+              }
+          ?></td>
           <td>
             <?= htmlspecialchars($e['reason']) ?>
           </td>
@@ -547,9 +568,21 @@ function rtMoney($v): string { return $v === null ? '' : '$' . number_format((fl
          * invoices below, because this is the table that gets checked against
          * a district bill line by line. Every day in the log counts: a day
          * that is not being claimed does not go in. */
-        $fDays = 0.0; $fCost = 0.0; $fAny = false;
+        $fDays = 0.0; $fCost = 0.0; $fAny = false; $fInv = [];
         foreach ($entries as $fe) {
             $fDays += (float)$fe['days'];
+            /* A costed invoice counts once, at its total — the figure of
+             * record — and its days' own costs are not added on top. Only
+             * summing typed day costs left a whole invoice out of the total
+             * whenever its days had not been costed one by one. */
+            if ($fe['invoice_id'] && $fe['total_cost'] !== null) {
+                if (!isset($fInv[(int)$fe['invoice_id']])) {
+                    $fInv[(int)$fe['invoice_id']] = true;
+                    $fCost += (float)$fe['total_cost'];
+                    $fAny = true;
+                }
+                continue;
+            }
             // $fAny, not $fCost > 0: a day the district charged nothing for
             // is a recorded 0.00, and showing a dash for it would read as
             // nobody having typed it in.
