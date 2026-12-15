@@ -153,11 +153,12 @@ function siteTestNoIndexHeader(): void {
 
 /*
  * Report It — the walkthrough (/report, report.php, its two endpoints) and the
- * "Report an injury or incident" page — is on the test site only until it is
- * launched. To launch it, set REPORT_IT_LIVE to true here. Until then, on the
- * live site, its pages answer 404 and every link to them is left out.
+ * "Report an injury or incident" page — was on the test site only until it
+ * launched on 15 December 2026 (Cody). Set REPORT_IT_LIVE back to false to
+ * withdraw it: on the live site its pages then answer 404 and every link to
+ * them is left out.
  */
-if (!defined('REPORT_IT_LIVE')) define('REPORT_IT_LIVE', false);
+if (!defined('REPORT_IT_LIVE')) define('REPORT_IT_LIVE', true);
 
 function reportItShown(): bool {
     return REPORT_IT_LIVE || siteIsTest();
