@@ -47,9 +47,11 @@ function cgInvoiceSchema(): array {
                             'items' => [
                                 'type' => 'object',
                                 'additionalProperties' => false,
-                                'required' => ['date', 'absent_employee', 'employee', 'hours', 'cost'],
+                                'required' => ['date', 'dates', 'absent_employee', 'employee', 'hours', 'pay_units', 'cost'],
                                 'properties' => [
                                     'date'            => ['type' => 'string'],
+                                    'dates'           => ['type' => 'array', 'items' => ['type' => 'string']],
+                                    'pay_units'       => ['type' => 'array', 'items' => ['type' => 'number']],
                                     'absent_employee' => ['type' => 'string'],
                                     'employee'        => ['type' => 'string'],
                                     'hours'           => ['type' => 'number'],
@@ -100,6 +102,8 @@ Then list every absence on its attached sheet. An absence starts with a Date and
 - employee: the substitute's name from the Employee Name column, first name then last
 - hours: the Hours on its PAY 01 line, or 0 if there is none
 - cost: the absence's subtotal (pay plus benefits), as a number
+- dates: every date in the absence's Date column, in order, as YYYY-MM-DD. Usually just one. Sometimes several dates are stacked at the top of one absence (the Absent Employee printed beside only the first) and share its one subtotal: list them all, and give the first as date.
+- pay_units: the quantity printed on each PAY 01 line of the absence, in order — normally one PAY 01 line per date
 
 An invoice whose sheet has no Absent Employee column (for example a single person's own salary) has no absences: return an empty list for it.
 

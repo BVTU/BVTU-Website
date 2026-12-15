@@ -99,7 +99,7 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
 
     // One cost per person per date: a day split between two TTOCs is two
     // absences on the sheet and one day in the log.
-    $lines = [];
+    $lines = []; $shared = [];
     foreach ((array)$found['absences'] as $a) {
         $d = (string)($a['date'] ?? '');
         $n = trim((string)($a['absent_employee'] ?? ''));
@@ -108,12 +108,43 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
          * Never for the collaboration grant, which matches the absent teacher. */
         if (lpRtNoName($n)) $n = trim((string)($a['employee'] ?? '')) ?: 'N/A';
         if (!rtIsoDate($d) || $n === '') continue;
-        $k = $d . '|' . cgInvNameKey($n);
-        if (!isset($lines[$k])) $lines[$k] = ['date' => $d, 'name' => $n, 'cost' => 0.0];
-        $lines[$k]['cost'] += (float)($a['cost'] ?? 0);
+
+        /* One absence can cover several dates with one subtotal: Andria
+         * Stafford on 652, Nov 19 and Nov 26 under $1,261.23, one PAY 01
+         * day for each. Split by those days — same TTOC, same rate, so that
+         * is what each date cost. If the days don't line up with the dates,
+         * nothing is split and the dates are named instead. */
+        $dates = array_values(array_unique(array_filter(array_map('strval', (array)($a['dates'] ?? [])), 'rtIsoDate')));
+        if (!in_array($d, $dates, true)) array_unshift($dates, $d);
+        $total = round((float)($a['cost'] ?? 0), 2);
+        $parts = [$d => $total];
+        if (count($dates) > 1) {
+            $units = array_map('floatval', (array)($a['pay_units'] ?? []));
+            $label = $n . ': ' . implode(' and ', array_map(fn($x) => date('M j', strtotime($x)), $dates));
+            if (count($units) !== count($dates) || min($units) <= 0) {
+                $shared[] = $label . ' share ' . rtMoney($total) . ' that could not be split by date';
+                continue;
+            }
+            // Cents: each date's share rounded down, the leftover cents
+            // going to the earliest, so the parts add up to the subtotal.
+            $sum = array_sum($units); $parts = []; $cents = (int)round($total * 100); $left = $cents;
+            foreach ($dates as $i => $x) { $c = (int)floor($cents * $units[$i] / $sum); $parts[$x] = $c; $left -= $c; }
+            foreach ($dates as $x) { if ($left <= 0) break; $parts[$x]++; $left--; }
+            $parts = array_map(fn($c) => $c / 100, $parts);
+            $notes[] = $label . ' share ' . rtMoney($total) . ', split by days.';
+        }
+        foreach ($parts as $x => $c) {
+            $k = $x . '|' . cgInvNameKey($n);
+            if (!isset($lines[$k])) $lines[$k] = ['date' => $x, 'name' => $n, 'cost' => 0.0, 'split' => false];
+            $lines[$k]['cost'] += $c;
+            if (count($parts) > 1) $lines[$k]['split'] = true;
+        }
     }
+    if ($shared) $notes[] = ucfirst(implode('; ', $shared)) . '.';
     if (!$lines) {
-        $out['error'] = 'No absence lines could be read on invoice ' . $inv['invoice_number'] . '. Enter the costs by hand.';
+        $out['error'] = $shared
+            ? ucfirst(implode('; ', $shared)) . '. Enter the costs by hand.'
+            : 'No absence lines could be read on invoice ' . $inv['invoice_number'] . '. Enter the costs by hand.';
         return $out;
     }
 
@@ -139,7 +170,9 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
             $q = $db->prepare("UPDATE lp_rt_entries SET cost=? WHERE id=? AND invoice_id=? AND cost IS NULL");
             $q->execute([$cost, $eid, $id]);
             if ($q->rowCount()) $costed++;
-        } elseif (abs((float)$e['cost'] - $cost) >= 0.01) {
+        } elseif (abs((float)$e['cost'] - $cost) >= 0.01
+                  // A split's cent of rounding is not a disagreement.
+                  && !(!empty($l['split']) && abs((float)$e['cost'] - $cost) < 0.015)) {
             $differ[] = $label . ' reads ' . rtMoney($cost) . ', ' . rtMoney($e['cost']) . ' is recorded';
         }
         return true;
@@ -306,7 +339,9 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
         }
     }
 
-    $msg = 'Invoice ' . ((string)$inv['invoice_number'] !== '' ? $inv['invoice_number'] : '#' . $id) . ' read: ' . $costed . ' ' . ($costed === 1 ? 'day' : 'days') . ' costed';
+    $found_ = count($taken);
+    $msg = 'Invoice ' . ((string)$inv['invoice_number'] !== '' ? $inv['invoice_number'] : '#' . $id) . ' read: '
+         . $found_ . ' ' . ($found_ === 1 ? 'day' : 'days') . ' found on it, ' . $costed . ' newly costed';
     if ($attached) $msg .= ', ' . $attached . ' added to the invoice';
     $msg .= '.';
     if ($differ)    $notes[] = 'Left as typed: ' . implode('; ', $differ) . '.';
