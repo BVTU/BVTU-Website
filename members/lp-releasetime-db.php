@@ -315,16 +315,22 @@ function lpRtUpdateEntry(int $id, string $date, string $name, float $days,
  * "INV-556" typed twice lands on one invoice, not two.
  */
 function lpRtInvoiceForNumber(int $year, string $number, string $by): int {
+    return lpRtFindInvoice($year, $number)
+        ?: lpRtAddInvoice($year, mb_substr(trim($number), 0, 100), '', null, '', $by);
+}
+
+/** The year's first invoice with this number, or 0. */
+function lpRtFindInvoice(int $year, string $number): int {
     lpRtEnsureTables();
-    $number = mb_substr(trim($number), 0, 100);
+    $number = mb_strtolower(mb_substr(trim($number), 0, 100));
     // Compared in PHP: LOWER() on a column against a bound parameter can fail
     // on a collation mismatch, after the day itself has already been saved.
     $s = getDB()->prepare("SELECT id, invoice_number FROM lp_rt_invoices WHERE year=? ORDER BY id");
     $s->execute([$year]);
     foreach ($s->fetchAll() as $r) {
-        if (mb_strtolower(trim((string)$r['invoice_number'])) === mb_strtolower($number)) return (int)$r['id'];
+        if (mb_strtolower(trim((string)$r['invoice_number'])) === $number) return (int)$r['id'];
     }
-    return lpRtAddInvoice($year, $number, '', null, '', $by);
+    return 0;
 }
 
 /** Put one day on an invoice, or take it off one (null). */

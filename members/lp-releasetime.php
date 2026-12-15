@@ -157,7 +157,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($number === '') {
             $error = 'The invoice number is what the BCTF matches against — it is required.';
         } else {
-            if ($action === 'add_invoice') {
+            /* A number already this year's is that invoice — usually one made
+             * by typing its number on a day, before the bill came. Adding a
+             * second would leave those days on a copy with no file. What is
+             * typed here fills it in; what is left blank keeps what it had. */
+            $have = $action === 'add_invoice' ? lpRtFindInvoice($year, $number) : 0;
+            if ($have) {
+                $old = lpRtInvoice($have);
+                $id  = $have;
+                lpRtUpdateInvoice($id, (string)$old['invoice_number'],
+                    $idate !== '' ? $idate : (string)($old['invoice_date'] ?? ''),
+                    $cost  !== '' ? $cost  : $old['total_cost'],
+                    $notes !== '' ? $notes : (string)$old['notes']);
+                $notice = 'Invoice ' . $number . ' was already here; it has been updated.';
+            } elseif ($action === 'add_invoice') {
                 $id = lpRtAddInvoice($year, $number, $idate, $cost === '' ? null : $cost,
                                      $notes, $member['email']);
                 $notice = 'Invoice ' . $number . ' added.';

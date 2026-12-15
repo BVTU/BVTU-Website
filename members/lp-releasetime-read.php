@@ -60,6 +60,10 @@ function lpRtReadInvoice(int $id, int $year): array {
     // blank — an edit made meanwhile stands.
     $inv = lpRtInvoice($id);
     if (!$inv || (int)$inv['year'] !== $year) { $out['error'] = 'That invoice was removed while it was being read.'; return $out; }
+    if (LP_RT_DIR . basename((string)$inv['file_path']) !== $path) {
+        $out['error'] = 'The invoice file was replaced while it was being read. Use Read invoice again.';
+        return $out;
+    }
     $db = getDB();
 
     // The invoice in the file with this number; or, the file holding only
