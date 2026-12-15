@@ -32,6 +32,12 @@ function lpRtInvNumKey(string $n): string {
     return $digits !== '' ? ltrim($digits, '0') : $n;
 }
 
+/** The same name spelled a little differently: at most two letters apart. */
+function lpRtSpellingVariant(string $a, string $b): bool {
+    $a = cgInvNameKey($a); $b = cgInvNameKey($b);
+    return $a !== '' && $b !== '' && min(strlen($a), strlen($b)) > 5 && levenshtein($a, $b) <= 2;
+}
+
 /** An Absent Employee the district left empty: "N/A", "none", blank. */
 function lpRtNoName(string $n): bool {
     return in_array(preg_replace('/[^a-z]/', '', strtolower($n)), ['na', 'none', ''], true);
@@ -183,7 +189,12 @@ function lpRtReadInvoice(int $id, int $year): array {
     $round(fn($i, $k) => ($score[$i][$k] ?? 0) === 3);
     // Then a near spelling, unless any other day in the log fits that line
     // as well or better.
-    $round(fn($i, $k) => ($score[$i][$k] ?? 0) === 2 && $elsewhere($k, (int)$mine[$i]['id']) < 2);
+    // A spelling variant only — the whole name a letter or two apart
+    // ("Megan"/"Meaghan") — not just a shared surname and initial, which
+    // Jane and John Smith also have.
+    $round(fn($i, $k) => ($score[$i][$k] ?? 0) === 2
+        && lpRtSpellingVariant($lines[$k]['name'], (string)$mine[$i]['member_name'])
+        && $elsewhere($k, (int)$mine[$i]['id']) < 2);
     // Last, a date whose only line names nobody, and only one day on it here.
     $round(function ($i, $k) use ($score, $lines, $mine, $pickOf) {
         if (!array_key_exists($k, $score[$i] ?? []) || count($score[$i]) !== 1 || !lpRtNoName($lines[$k]['name'])) return false;
