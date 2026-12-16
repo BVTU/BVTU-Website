@@ -54,6 +54,10 @@ function studioAIMerge(array $base, array $copy): array {
         if (!empty($s['links'])) $section['textLinks']=$s['links'];
         // Keep established visual treatment and existing section button/image by position.
         foreach (['image','link','treatment'] as $f) if ($i!==null && isset($oldSections[$i][$f])) $section[$f]=$oldSections[$i][$f];
+        if(isset($section['link']) && isset($section['textLinks'])) {
+            $ordinary=[];foreach($section['textLinks'] as $link) {if($link['url']===$section['link']['url'])$section['link']['label']=$link['label'];else $ordinary[]=$link;}
+            if($ordinary)$section['textLinks']=$ordinary;else unset($section['textLinks']);
+        }
         $base['sections'][]=$section;
     }
     foreach (['cta','deadline','deadlineLabel'] as $f) {if (($copy[$f] ?? null)!==null) $base[$f]=$copy[$f];else unset($base[$f]);}
