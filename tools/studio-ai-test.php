@@ -19,6 +19,9 @@ $merged=studioAIMerge($base,$copy);aiCheck($merged['key']===$base['key']&&$merge
 $base['sections']=[['heading'=>'First','paragraphs'=>['One'],'image'=>['url'=>'https://mcusercontent.com/first.png','alt'=>'First']],['heading'=>'Second','paragraphs'=>['Two'],'image'=>['url'=>'https://mcusercontent.com/second.png','alt'=>'Second']]];
 $copy['sections']=[['sourceIndex'=>1,'heading'=>'Second','paragraphs'=>['Two'],'bullets'=>[],'links'=>[]],['sourceIndex'=>0,'heading'=>'First','paragraphs'=>['One'],'bullets'=>[],'links'=>[]]];
 $merged=studioAIMerge($base,$copy);aiCheck($merged['sections'][0]['image']['alt']==='Second','Reorder attached wrong image');
+$base['sections'][1]['link']=['label'=>'Original button','url'=>'https://bvtu.ca/details'];
+$copy['sections'][0]['links']=[['label'=>'Read the details','url'=>'https://bvtu.ca/details'],['label'=>'Other resource','url'=>'https://bvtu.ca/resource']];
+$dedup=studioAIMerge($base,$copy);$rendered=studioRender($dedup,$studioHostedLogo);aiCheck(substr_count($rendered['html'],'href="https://bvtu.ca/details"')===1,'Duplicate section button after AI revision');aiCheck($dedup['sections'][0]['link']['label']==='Read the details','Button wording did not update');aiCheck(count($dedup['sections'][0]['textLinks'])===1,'Ordinary resource link lost');
 $copy['sections'][0]['sourceIndex']=99;aiReject(function()use($base,$copy){studioAIMerge($base,$copy);},'Invalid section reference accepted');
 $valid=['status'=>'completed','output'=>[['type'=>'message','content'=>[['type'=>'output_text','text'=>'{"title":"Fixture"}']]]]];aiCheck(studioAIParse($valid)['title']==='Fixture','Response parse');
 aiReject(function(){studioAIParse(['status'=>'incomplete']);},'Incomplete response accepted');aiReject(function(){studioAIParse(['status'=>'completed','output'=>[['content'=>[['type'=>'refusal']]]]]);},'Refusal accepted');
