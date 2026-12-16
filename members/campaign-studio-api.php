@@ -24,7 +24,7 @@ try {
     if ((int)($_SERVER['CONTENT_LENGTH'] ?? 0)>1048576) throw new RuntimeException('Campaign is too large.');
     $raw=file_get_contents('php://input',false,null,0,1048577); if (strlen($raw)>1048576) throw new RuntimeException('Campaign is too large.');
     $b=json_decode($raw,true); if (!is_array($b)) throw new RuntimeException('Invalid request.');
-    if ($action==='preview') { studioValidate($b['campaign'] ?? []); studioJSON(studioRender($b['campaign'],'../bvtu-logo.png')); }
+    if ($action==='preview') { studioValidate($b['campaign'] ?? []); studioJSON(studioRender($b['campaign'],'studio-logo.png')); }
     $q=$db->query("SELECT GET_LOCK('bvtu_campaign_studio',0)"); if ((int)$q->fetchColumn()!==1) throw new RuntimeException('Another save is in progress. Try again shortly.'); $locked=true;
     if ($action==='import') {
         $c=$b['campaign'] ?? []; studioValidate($c); $key=$c['key'];
