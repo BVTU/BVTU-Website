@@ -95,3 +95,12 @@ define('SESSION_SECRET', 'change-this-to-a-long-random-string-xyz');
 // a Cloudflare account. See inc/turnstile.php.
 // define('TURNSTILE_SITE_KEY',   '0x4AAAAAAA...');  // public, appears in the page
 // define('TURNSTILE_SECRET_KEY', '0x4AAAAAAA...');  // secret, never leaves the server
+
+// ── Campaign Copy Studio / OpenAI ────────────────────────────────────────────
+// Prefer the administrator-only Studio connection page to store the API key
+// encrypted in the database. Alternatively define OPENAI_API_KEY here.
+// API billing is separate from a ChatGPT subscription.
+// define('OPENAI_API_KEY', 'your-openai-project-key');
+// Optional model overrides; confirm the project has access before changing.
+// define('STUDIO_OPENAI_TEXT_MODEL', 'gpt-6.3-astra');
+// define('STUDIO_OPENAI_IMAGE_MODEL', 'gpt-image-2.5-sunburst');

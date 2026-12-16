@@ -57,6 +57,7 @@ function studioRow(PDO $db, string $key): array { $q=$db->prepare('SELECT * FROM
 function studioRequest(string $method, string $path, ?array $body = null): array {
     // No contact, send, test-send, schedule, or asset-upload operations.
     $allowed = $method === 'GET' && preg_match('~^/(?:\?fields=pricing_plan_type|campaigns(?:\?[a-zA-Z0-9_,.=&-]+|/[a-zA-Z0-9_-]+(?:/(?:content|send-checklist))?)?)$~D', $path);
+    $allowed = $allowed || ($method === 'GET' && preg_match('~^/file-manager/files\?count=100&offset=[0-9]+$~D',$path)) || ($method === 'POST' && $path === '/file-manager/files');
     $allowed = $allowed || ($method === 'POST' && $path === '/campaigns') || ($method === 'PATCH' && preg_match('~^/campaigns/[a-zA-Z0-9_-]+$~D',$path)) || ($method === 'PUT' && preg_match('~^/campaigns/[a-zA-Z0-9_-]+/content$~D',$path));
     if (!$allowed) throw new RuntimeException('Operation blocked.');
     if (!defined('MC_API_KEY') || !preg_match('/-(us\d+)$/D', MC_API_KEY, $m)) throw new RuntimeException('Mailchimp is not configured on this server.');
