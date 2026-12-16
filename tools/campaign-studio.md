@@ -21,3 +21,21 @@ python3 tools/php-check.py members/studio-core.php members/studio-render.php mem
 php -d pcre.jit=0 tools/studio-test.php
 node --check members/campaign-studio-client.js
 ```
+
+## OpenAI generation and images
+
+The **Create with OpenAI** panel creates new campaigns directly in shared Studio storage. Choose an explicit delivery profile from existing saved campaigns, choose announcement/newsletter, and provide a brief plus optional source notes/PDF/TXT/MD/CSV files. New campaigns get a server-generated unique key; generated copy cannot change delivery settings or campaign identity. **The open campaign** mode revises the current onscreen copy; revisions remain unsaved, can be undone, and must pass the existing revision check when saved. Questions from generation appear under Questions to resolve and are retained as non-email editor metadata.
+
+The server-side BVTU instructions are in `members/studio-ai-instructions.php`. The model has no browsing tools and does not claim to verify links or facts. Reference file contents are sent to OpenAI with the brief. Files are processed in memory for that request and not retained as uploaded files on the site. Responses use `store:false`; this does not override OpenAI account-level data handling policies. Requests use a strict JSON schema and the existing campaign validator. No generation request sends or changes a Mailchimp campaign.
+
+**Campaign image** generates new artwork or adapts a supplied PNG/JPEG only on an explicit button click. Results and their prompt/source-kind provenance are stored privately in the database. Applying a selected image hosts it in Mailchimp File Manager, using a hash-based name and pending/recovery guard, then adds a hero image to the unsaved onscreen campaign. The user supplies alt text. The original BVTU logo remains untouched. Staging permits OpenAI requests if configured, but refuses Mailchimp image hosting and draft writes.
+
+### Connect OpenAI
+
+Administrator page: `/members/studio-openai-settings.php`. Create an OpenAI project API key, enable API billing, then enter the key privately on that page. A read-only Models request checks credentials. The key is encrypted using AES-256-GCM with a key derived from the site's `DB_PASS` and `SESSION_SECRET` before database storage. It is not echoed, logged, or returned to the browser. Rotating those server secrets requires reconnecting OpenAI. Back up server config and database together. `OPENAI_API_KEY` in the server-only config is an alternative and takes precedence.
+
+Defaults verified against current OpenAI documentation: `gpt-6.3-astra` for copy and `gpt-image-2.5-sunburst` for image generation/editing. Optional server constants `STUDIO_OPENAI_TEXT_MODEL` and `STUDIO_OPENAI_IMAGE_MODEL` override them. Project access and image organization verification remain account-dependent. Claude integration and all its existing callers are unchanged.
+
+Rate limits: at most 20 billed AI attempts per administrator/hour, including at most five image attempts. Attempts are recorded before calling OpenAI; text token usage is recorded after a response. A per-admin database lock blocks overlapping generation requests, while ordinary copy editing remains available in other tabs. Requests are never automatically retried, including uncertain/billed timeouts. Prompt/file contents and API keys are not written to the usage table.
+
+Additional checks: `php -d pcre.jit=0 tools/studio-ai-test.php`; `node --check members/studio-ai-client.js`; `node --check members/studio-openai-settings.js`.
