@@ -28,6 +28,7 @@ try {
     $q=$db->query("SELECT GET_LOCK('bvtu_campaign_studio',0)"); if ((int)$q->fetchColumn()!==1) throw new RuntimeException('Another save is in progress. Try again shortly.'); $locked=true;
     if ($action==='import') {
         $c=$b['campaign'] ?? []; studioValidate($c); $key=$c['key'];
+        foreach (['audienceId','fromName','replyTo'] as $f) if (!is_string($c[$f] ?? null) || trim($c[$f]) === '') throw new RuntimeException('Import needs ' . $f . '. Resolve delivery settings with the campaign builder first.');
         $q=$db->prepare('SELECT campaign_key FROM campaign_studio WHERE campaign_key=?');$q->execute([$key]);
         if ($q->fetch()) throw new RuntimeException('That campaign already exists. Open it to edit, or import a campaign with a new key.');
         $payload=json_encode($c,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES); $revision=hash('sha256',$payload);
