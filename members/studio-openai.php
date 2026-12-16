@@ -27,6 +27,12 @@ function studioOpenAIRequest(string $path, array $body, string $key, bool $multi
     if ($code<200 || $code>=300) { $hint=$code===401 ? 'Check the API key.' : ($code===429 ? 'Check API credits and rate limits in your OpenAI project.' : ($code===403 ? 'Check project permissions and image-model access.' : 'Check model access and try again later.'));throw new RuntimeException('OpenAI request failed (HTTP '.$code.'). '.$hint); }
     $r=json_decode($raw,true);if (!is_array($r)) throw new RuntimeException('OpenAI returned an unreadable response. Your existing copy is safe.');return $r;
 }
+function studioAIBase(array $profile, string $template): array {
+    if(!in_array($template,['announcement','member-update'],true))throw new RuntimeException('Choose an announcement or newsletter.');
+    $base=['key'=>'studio-'.date('Y-m-d').'-'.bin2hex(random_bytes(5)),'title'=>'New BVTU campaign','subject'=>'New BVTU campaign','preview'=>'A member update from BVTU.','headline'=>'A member update from BVTU','intro'=>[],'sections'=>[],'footer'=>'You are receiving this email as a member of the Bulkley Valley Teachers’ Union.','template'=>$template,'showReferralBadge'=>$profile['showReferralBadge'] ?? true];
+    foreach(['audienceId','fromName','replyTo']as$f){if(!is_string($profile[$f] ?? null) || trim($profile[$f])==='')throw new RuntimeException('Choose a complete delivery profile.');$base[$f]=$profile[$f];}
+    return $base;
+}
 function studioAISchema(): array {
     $str=['type'=>'string'];$list=['type'=>'array','items'=>$str];
     $obj=function (array $props) {return ['type'=>'object','properties'=>$props,'required'=>array_keys($props),'additionalProperties'=>false];};

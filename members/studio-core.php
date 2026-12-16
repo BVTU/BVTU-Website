@@ -44,7 +44,12 @@ function studioValidate(array $c, bool $ready = false): void {
     if (!empty($c['replyTo']) && !filter_var($c['replyTo'], FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Invalid reply-to address.');
     foreach ($c['boldPhrases'] ?? [] as $p) if (!is_string($p) || $p === '') throw new RuntimeException('Invalid bold phrase.');
     $walk = function ($v) use (&$walk) { if (is_array($v)) { foreach ($v as $x) $walk($x); } elseif (is_string($v) && preg_match('/\*\||\{\{.*?\}\}|\$\{|\b(TODO|TBD|CHANGEME|PLACEHOLDER)\b/i', $v)) throw new RuntimeException('Remove unresolved placeholders or unsupported merge tags.'); };
+    if(isset($c['editorNotes'])) {
+        if(!is_array($c['editorNotes']) || array_values($c['editorNotes'])!==$c['editorNotes'] || count($c['editorNotes'])>20)throw new RuntimeException('Invalid editor questions.');
+        foreach($c['editorNotes'] as $note)if(!is_string($note) || trim($note)==='' || strlen($note)>2000)throw new RuntimeException('Invalid editor question.');
+    }
     $check = $c;
+    unset($check['editorNotes']);
     $url = $check['cta']['url'] ?? '';
     if (is_string($url) && preg_match('~^https://us\d+\.list-manage\.com/survey\?~', $url)) { parse_str(parse_url($url, PHP_URL_QUERY), $q); if (($q['e'] ?? '') === '*|UNIQID|*' && preg_match('/^[a-f0-9]+$/D',$q['u'] ?? '') && preg_match('/^[a-f0-9]+$/D',$q['id'] ?? '')) $check['cta']['url'] = str_replace('*|UNIQID|*','',$url); }
     $walk($check);
@@ -55,7 +60,7 @@ function studioTables(PDO $db): void {
 }
 function studioRow(PDO $db, string $key): array { $q=$db->prepare('SELECT * FROM campaign_studio WHERE campaign_key=?'); $q->execute([$key]); $r=$q->fetch(); if (!$r) throw new RuntimeException('Campaign not found.'); return $r; }
 function studioRequest(string $method, string $path, ?array $body = null): array {
-    // No contact, send, test-send, schedule, or asset-upload operations.
+    // Only draft operations, required reads, and explicit Studio image hosting; no sending or contact writes.
     $allowed = $method === 'GET' && preg_match('~^/(?:\?fields=pricing_plan_type|campaigns(?:\?[a-zA-Z0-9_,.=&-]+|/[a-zA-Z0-9_-]+(?:/(?:content|send-checklist))?)?)$~D', $path);
     $allowed = $allowed || ($method === 'GET' && preg_match('~^/file-manager/files\?count=100&offset=[0-9]+$~D',$path)) || ($method === 'POST' && $path === '/file-manager/files');
     $allowed = $allowed || ($method === 'POST' && $path === '/campaigns') || ($method === 'PATCH' && preg_match('~^/campaigns/[a-zA-Z0-9_-]+$~D',$path)) || ($method === 'PUT' && preg_match('~^/campaigns/[a-zA-Z0-9_-]+/content$~D',$path));

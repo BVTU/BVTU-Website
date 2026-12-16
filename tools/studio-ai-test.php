@@ -6,8 +6,11 @@ require __DIR__ . '/../members/studio-seeds.php';
 function aiCheck($ok,$label){if(!$ok)throw new RuntimeException($label);}
 function aiReject(callable $fn,$label){try{$fn();}catch(Throwable $e){return;}throw new RuntimeException($label);}
 $key='sk-test-private-fixture';$encrypted=studioEncrypt($key);aiCheck(strpos($encrypted,$key)===false,'Secret in ciphertext');aiCheck(studioDecrypt($encrypted)===$key,'Key round trip');$bytes=base64_decode($encrypted);$bytes[30]=chr(ord($bytes[30])^1);aiReject(function()use($bytes){studioDecrypt(base64_encode($bytes));},'Tampered key accepted');
+$profile=['audienceId'=>'aud1','fromName'=>'BVTU','replyTo'=>'office@bvtu.ca'];aiCheck(studioAIBase($profile,'member-update')['showReferralBadge']===true,'Free profile lost badge');$profile['showReferralBadge']=false;aiCheck(studioAIBase($profile,'announcement')['showReferralBadge']===false,'Paid profile setting changed');
 $schema=studioAISchema();aiCheck(!isset($schema['properties']['audienceId'])&&!isset($schema['properties']['key']),'AI can set identity');
 $base=$studioSeed['campaigns'][0];
+$withNotes=$base;$withNotes['editorNotes']=['What date replaces TBD?'];studioValidate($withNotes);$withNotes['editorNotes']=['bad'=>['not text']];aiReject(function()use($withNotes){studioValidate($withNotes);},'Invalid metadata accepted');
+
 $copy=[];foreach(['title','subject','preview','headline','intro','boldPhrases','highlights','cta','deadline','deadlineLabel','footer']as$f)$copy[$f]=$base[$f] ?? (in_array($f,['boldPhrases','highlights'],true)?[]:null);
 $copy['sections']=[];foreach($base['sections']as$i=>$s)$copy['sections'][]=['sourceIndex'=>$i,'heading'=>$s['heading'],'paragraphs'=>$s['paragraphs'],'bullets'=>$s['bullets'] ?? [],'links'=>$s['textLinks'] ?? []];
 $copy['books']=[];foreach($base['books'] ?? []as$b){$item=[];foreach(['title','author','blurb','url']as$f)$item[$f]=$b[$f];$copy['books'][]=$item;}

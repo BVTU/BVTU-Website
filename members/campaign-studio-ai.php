@@ -59,9 +59,7 @@ try {
     if($action==='generate' || $action==='revise') {
         if($action==='generate'){
             $profile=studioRow($db,(string)($b['profile'] ?? ''));$p=json_decode($profile['payload'],true);
-            $template=$b['template'] ?? 'announcement';if(!in_array($template,['announcement','member-update'],true))throw new RuntimeException('Choose an announcement or newsletter.');
-            $base=['key'=>'studio-'.date('Y-m-d').'-'.bin2hex(random_bytes(5)),'title'=>'New BVTU campaign','subject'=>'New BVTU campaign','preview'=>'A member update from BVTU.','headline'=>'A member update from BVTU','intro'=>[],'sections'=>[],'footer'=>'You are receiving this email as a member of the Bulkley Valley Teachers’ Union.','template'=>$template,'showReferralBadge'=>false];
-            foreach(['audienceId','fromName','replyTo']as$f){if(empty($p[$f]))throw new RuntimeException('Choose a complete delivery profile.');$base[$f]=$p[$f];}
+            $base=studioAIBase($p,(string)($b['template'] ?? 'announcement'));
         }else{
             $row=studioRow($db,preg_replace('/\.json$/','',(string)($b['name'] ?? '')));if(!hash_equals($row['revision'],(string)($b['revision'] ?? '')))throw new RuntimeException('Campaign changed since opening. Reopen it before asking AI to revise.');
             $base=$b['campaign'] ?? [];studioValidate($base);$saved=json_decode($row['payload'],true);foreach(['key','audienceId','fromName','replyTo','template','showReferralBadge']as$f)if(($base[$f] ?? null)!==($saved[$f] ?? null))throw new RuntimeException('Keep the saved campaign identity and delivery settings.');
@@ -83,7 +81,7 @@ try {
     $model=defined('STUDIO_OPENAI_TEXT_MODEL')?STUDIO_OPENAI_TEXT_MODEL:'gpt-6.3-astra';
     $response=studioOpenAIRequest('responses',['model'=>$model,'store'=>false,'max_output_tokens'=>6000,'reasoning'=>['effort'=>'low'],'instructions'=>studioAIInstructions(),'input'=>[['role'=>'user','content'=>$content]],'text'=>['format'=>['type'=>'json_schema','name'=>'bvtu_campaign_copy','strict'=>true,'schema'=>studioAISchema()]]],$key);
     $usage=$response['usage'] ?? [];$q=$db->prepare('UPDATE campaign_studio_ai_usage SET input_tokens=?,output_tokens=? WHERE id=?');$q->execute([(int)($usage['input_tokens'] ?? 0),(int)($usage['output_tokens'] ?? 0),$usageId]);
-    $copy=studioAIParse($response);$candidate=studioAIMerge($base,$copy);$candidate['editorNotes']=$copy['notes'] ?? [];
+    $copy=studioAIParse($response);$candidate=studioAIMerge($base,$copy);$candidate['editorNotes']=$copy['notes'] ?? [];studioValidate($candidate);
     if($action==='generate'){$payload=json_encode($candidate,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);$revision=hash('sha256',$payload);$q=$db->prepare('INSERT INTO campaign_studio (campaign_key,payload,revision,updated_by) VALUES (?,?,?,?)');$q->execute([$candidate['key'],$payload,$revision,$member['email']]);$result=['name'=>$candidate['key'].'.json','revision'=>$revision,'campaign'=>$candidate];}
     else $result=['campaign'=>$candidate];
     $release();studioAIJSON($result);
