@@ -16,16 +16,16 @@ function studioValidate(array $c, bool $ready = false): void {
     if (!preg_match('/^[a-z0-9][a-z0-9-]{0,79}$/D', $c['key'])) throw new RuntimeException('Invalid campaign key.');
     if (!in_array($c['template'] ?? '', ['announcement','member-update'], true)) throw new RuntimeException('Choose a supported template.');
     foreach (['intro','sections'] as $k) if (!isset($c[$k]) || !is_array($c[$k]) || array_values($c[$k]) !== $c[$k]) throw new RuntimeException($k . ' must be a list.');
-    $textList = function ($list) { if (!is_array($list)) throw new RuntimeException('Expected a list of text.'); foreach ($list as $s) if (!is_string($s) || trim($s) === '') throw new RuntimeException('Paragraphs and bullets must contain text.'); };
+    $textList = function ($list) { if (!is_array($list) || array_values($list) !== $list) throw new RuntimeException('Expected a list of text.'); foreach ($list as $s) if (!is_string($s) || trim($s) === '') throw new RuntimeException('Paragraphs and bullets must contain text.'); };
     $image = function ($i) { if (!is_array($i) || !studioURL($i['url'] ?? null) || !is_string($i['alt'] ?? null) || trim($i['alt']) === '') throw new RuntimeException('Images need a hosted URL and description.'); if (isset($i['width']) && (!is_int($i['width']) || $i['width'] < 1 || $i['width'] > 536)) throw new RuntimeException('Invalid image width.'); };
     $link = function ($l, $reply = false) { if (!is_array($l) || !is_string($l['label'] ?? null) || trim($l['label']) === '' || !studioURL($l['url'] ?? null, $reply)) throw new RuntimeException('Links need wording and a valid destination.'); };
     $textList($c['intro']);
-    foreach (['books','highlights','images','boldPhrases'] as $k) if (isset($c[$k]) && !is_array($c[$k])) throw new RuntimeException($k . ' must be a list.');
+    foreach (['books','highlights','images','boldPhrases'] as $k) if (isset($c[$k]) && (!is_array($c[$k]) || array_values($c[$k]) !== $c[$k])) throw new RuntimeException($k . ' must be a list.');
     foreach ($c['sections'] as $s) {
         if (!is_array($s) || !is_string($s['heading'] ?? null) || trim($s['heading']) === '') throw new RuntimeException('Each section needs a heading.');
         $textList($s['paragraphs'] ?? null); if (isset($s['bullets'])) $textList($s['bullets']);
         if (isset($s['image'])) $image($s['image']); if (isset($s['link'])) $link($s['link']);
-        if (isset($s['textLinks']) && !is_array($s['textLinks'])) throw new RuntimeException('Invalid text links.');
+        if (isset($s['textLinks']) && (!is_array($s['textLinks']) || array_values($s['textLinks']) !== $s['textLinks'])) throw new RuntimeException('Invalid text links.');
         foreach ($s['textLinks'] ?? [] as $l) $link($l, true);
     }
     if (isset($c['hero'])) $image($c['hero']); foreach ($c['images'] ?? [] as $i) $image($i);
