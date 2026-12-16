@@ -37,7 +37,8 @@ function studioAISchema(): array {
     $str=['type'=>'string'];$list=['type'=>'array','items'=>$str];
     $obj=function (array $props) {return ['type'=>'object','properties'=>$props,'required'=>array_keys($props),'additionalProperties'=>false];};
     $link=$obj(['label'=>$str,'url'=>['type'=>['string','null']],'type'=>['type'=>'string','enum'=>['link','reply']]]);$link['type']=['object','null'];
-    $section=$obj(['sourceIndex'=>['type'=>['integer','null']],'heading'=>$str,'paragraphs'=>$list,'bullets'=>$list,'links'=>['type'=>'array','items'=>$obj(['label'=>$str,'url'=>$str])]]);
+    $button=$obj(['label'=>$str,'url'=>$str]);$button['type']=['object','null'];
+    $section=$obj(['sourceIndex'=>['type'=>['integer','null']],'heading'=>$str,'paragraphs'=>$list,'bullets'=>$list,'links'=>['type'=>'array','items'=>$obj(['label'=>$str,'url'=>$str])],'button'=>$button]);
     return $obj(['title'=>$str,'subject'=>$str,'preview'=>$str,'headline'=>$str,'intro'=>$list,'sections'=>['type'=>'array','items'=>$section],'boldPhrases'=>$list,'highlights'=>['type'=>'array','items'=>$obj(['label'=>$str,'value'=>$str])],'cta'=>$link,'deadline'=>['type'=>['string','null']],'deadlineLabel'=>['type'=>['string','null']],'footer'=>$str,'books'=>['type'=>'array','items'=>$obj(['title'=>$str,'author'=>$str,'blurb'=>$str,'url'=>$str])],'notes'=>$list]);
 }
 function studioAIParse(array $response): array {
@@ -52,8 +53,9 @@ function studioAIMerge(array $base, array $copy): array {
         $i=$s['sourceIndex'] ?? null;if($i!==null && (!is_int($i) || !isset($oldSections[$i])))throw new RuntimeException('AI returned an invalid section reference. Your existing copy is safe.');
         $section=['heading'=>$s['heading'],'paragraphs'=>$s['paragraphs'],'bullets'=>$s['bullets'] ?? []];
         if (!empty($s['links'])) $section['textLinks']=$s['links'];
-        // Keep established visual treatment and existing section button/image by position.
-        foreach (['image','link','treatment'] as $f) if ($i!==null && isset($oldSections[$i][$f])) $section[$f]=$oldSections[$i][$f];
+        // sourceIndex preserves the correct visual assets when sections move; button changes are explicit.
+        foreach (['image','treatment'] as $f) if ($i!==null && isset($oldSections[$i][$f])) $section[$f]=$oldSections[$i][$f];
+        if(($s['button'] ?? null)!==null)$section['link']=$s['button'];
         if(isset($section['link']) && isset($section['textLinks'])) {
             $ordinary=[];foreach($section['textLinks'] as $link) {if($link['url']===$section['link']['url'])$section['link']['label']=$link['label'];else $ordinary[]=$link;}
             if($ordinary)$section['textLinks']=$ordinary;else unset($section['textLinks']);
