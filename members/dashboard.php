@@ -180,6 +180,8 @@ $add($isAdmin || $isProdEx, 'Collaboration Grant', 'collab-grant-admin.php',
      '', 1, 'Review applications and export submissions.', 'Review applications');
 
 // ── Content & resources ──────────────────────────────────────────────────────
+$add($isAdmin, 'Campaign Copy Studio', 'campaign-studio.php', 'content', 'mail',
+     'mailchimp campaign copy studio newsletter edit draft');
 $add(true, 'Browse & Search Newsletters', '../newsletter-archive.php', 'content', 'mail',
      'newsletter archive issues read past bulletin');
 $add($isAdmin || $isProdEx, 'Sync from Mailchimp (Admin)', 'newsletter-admin.php', 'content',
