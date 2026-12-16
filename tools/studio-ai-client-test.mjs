@@ -1,0 +1,11 @@
+import {readFile} from 'node:fs/promises';
+import {createContext,runInContext} from 'node:vm';
+import assert from 'node:assert/strict';
+const elements=new Map();const element=id=>{if(!elements.has(id))elements.set(id,{value:'',files:[],disabled:false,hidden:false,append(){},replaceChildren(){}});return elements.get(id);};
+element('aiMode').value='generate';element('aiBrief').value='A short practice campaign';element('aiProfile').value='profile1';element('aiTemplate').value='member-update';
+const initial={key:'old',title:'Old campaign',headline:'Old copy'};const generated={key:'new',title:'New campaign',headline:'New copy'};let rendered;let listCalls=0;let errorStatus=false;
+const context=createContext({$:element,token:'fixture',campaign:initial,name:'old.json',rev:'old-revision',dirty:false,history:[],timer:null,request:0,busy:false,document:{createElement:()=>({}),createTextNode:s=>s},buttons(){},status(message,error=false){errorStatus=error;},draw(){rendered=context.campaign.headline;},preview:async()=>{},confirm:()=>true,clearTimeout(){},FileReader:class{},api:async()=>{listCalls++;throw Error('Campaign list unavailable');},fetch:async url=>({ok:true,json:async()=>url.includes('action=settings')?{configured:true,profiles:[]}:{name:'new.json',revision:'new-revision',campaign:generated}})});
+runInContext(await readFile(new URL('../members/studio-ai-client.js',import.meta.url),'utf8'),context);
+await element('aiGenerate').onclick();
+assert.equal(rendered,'New copy');assert.equal(context.name,'new.json');assert.equal(context.rev,'new-revision');assert.equal(listCalls,0);assert.equal(errorStatus,false);assert.equal(context.busy,false);
+console.log('AI client test passed: generated drafts render without a dependent campaign-list refresh.');
