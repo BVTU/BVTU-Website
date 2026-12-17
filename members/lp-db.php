@@ -1491,6 +1491,9 @@ function lpEmailRejected(array $v): void {
 }
 
 function lpEmailPaid(array $v, float $total): void {
+    // Recorded by the person paid (lpIsRecipientConfirming): they need no
+    // email telling them what they just did.
+    if (strcasecmp(trim((string)($v['paid_by_email'] ?? '')), trim((string)($v['submitted_by_email'] ?? ''))) === 0) return;
     $pay = lpPayTo($v);
     $body = '<p>' . ($pay['vendor']
             ? 'The payment you submitted has been sent by e-transfer.'
