@@ -98,7 +98,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'mark_
          * one somebody else had already made. */
         try {
             $v = lpGetVoucher($id);
-            if ($v) lpEmailPaid($v, array_sum(array_map('lpRowTotal', lpGetExpenses($id))));
+            // Recorded by the person paid: they need no email saying so.
+            if ($v && strcasecmp(trim((string)$v['submitted_by_email']), trim($member['email'])) !== 0) {
+                lpEmailPaid($v, array_sum(array_map('lpRowTotal', lpGetExpenses($id))));
+            }
         } catch (\Throwable $e) {
             error_log('lp-voucher-view paid notice: ' . $e->getMessage());
         }
@@ -499,9 +502,11 @@ arsort($blSummary);
      * payment — and since 2026-11-06 the submitter is barred from signing
      * every voucher, which is right for a signature and wrong for sending the
      * money. The person who must never pay is the one being paid. */
-    $mayPay   = $voucher['status'] === 'vp_approved' && lpCanRecordPayment($voucher, $member['email'])
-                && !expWouldSelfSign($member['email'], $pay['email'] ?: null,
-                                     lpPayBlockedClaimant($voucher));
+    $iAmPaid  = lpIsRecipientConfirming($voucher, $member['email']);
+    $mayPay   = $iAmPaid
+             || ($voucher['status'] === 'vp_approved' && lpCanRecordPayment($voucher, $member['email'])
+                 && !expWouldSelfSign($member['email'], $pay['email'] ?: null,
+                                      lpPayBlockedClaimant($voucher)));
     /*
      * Who can actually record it, asked rather than assumed.
      *
@@ -546,13 +551,17 @@ arsort($blSummary);
       <?= csrfField() ?>
       <input type="hidden" name="action" value="mark_paid">
       <div class="pay-lead">
+        <?php if ($iAmPaid): ?>
+        Both signatures are in. Once the e&#8209;transfer has reached you, mark it paid.
+        <?php else: ?>
         Both signatures are in. Once the e&#8209;transfer has gone to
         <strong><?= htmlspecialchars($pay['name']) ?></strong><?php
           if ($pay['email'] !== ''): ?> (<?= htmlspecialchars($pay['email']) ?>)<?php endif; ?>,
         record it here so nobody sends it twice.
+        <?php endif; ?>
       </div>
       <div class="pay-fields">
-        <label>Date sent
+        <label><?= $iAmPaid ? 'Date received' : 'Date sent' ?>
           <input type="date" name="payment_date" value="<?= date('Y-m-d') ?>">
         </label>
         <label>Reference
