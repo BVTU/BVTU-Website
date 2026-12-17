@@ -472,6 +472,23 @@ function lpCanRecordPayment(array $v, string $email): bool {
 }
 
 /**
+ * Is this the person being reimbursed, confirming the e-transfer arrived?
+ *
+ * Cody's decision, 2026-12-17: once both signatures are in, the LP may mark
+ * their own voucher paid. That records receipt; it authorises nothing, because
+ * the two signatures did that and the Treasurer sends the money. Marking it
+ * early only hides it from the Treasurer, and that costs the LP, nobody else.
+ *
+ * Reimbursements only. On a vendor payment the submitter is not the one paid,
+ * so they cannot say whether it arrived; they keep the ordinary rule.
+ */
+function lpIsRecipientConfirming(array $v, string $email): bool {
+    if (($v['status'] ?? '') !== 'vp_approved' || lpIsVendorPayment($v)) return false;
+    $sub = strtolower(trim((string)($v['submitted_by_email'] ?? '')));
+    return $sub !== '' && $sub === strtolower(trim($email));
+}
+
+/**
  * The people who may record this voucher's payment, by address.
  *
  * Asked in one place so the email telling somebody it is ready to pay and the
@@ -1223,9 +1240,11 @@ function lpMarkPaid(int $id, string $email, string $name, string $note, string $
      * vendor payment is not the one receiving it. Barred from both, a
      * voucher whose Treasurer is the payee — or whose local has no Treasurer
      * — reached ready-to-pay with nobody able to pay it and no way back. */
-    expAssertNotOwnClaim($email, lpPayTo($v)['email'] ?: null, lpPayBlockedClaimant($v));
-    if (!lpCanRecordPayment($v, $email)) {
-        throw new RuntimeException('Only the Treasurer or the President can record a payment.');
+    if (!lpIsRecipientConfirming($v, $email)) {
+        expAssertNotOwnClaim($email, lpPayTo($v)['email'] ?: null, lpPayBlockedClaimant($v));
+        if (!lpCanRecordPayment($v, $email)) {
+            throw new RuntimeException('Only the Treasurer or the President can record a payment.');
+        }
     }
     $pd = ($paymentDate && preg_match('/^\d{4}-\d{2}-\d{2}$/', $paymentDate)) ? $paymentDate : date('Y-m-d');
     /*

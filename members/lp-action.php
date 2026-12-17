@@ -108,7 +108,7 @@ try {
             // the approvals queue actually posts, so leaving it on the signing
             // rule made the newly-offered button refuse the very person it was
             // offered to.
-            if (!lpCanRecordPayment($v, $member['email'])) {
+            if (!lpCanRecordPayment($v, $member['email']) && !lpIsRecipientConfirming($v, $member['email'])) {
                 throw new RuntimeException('Only the Treasurer or the President can record a payment.');
             }
             lpEnsureApprovalColumns();
