@@ -98,10 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'mark_
          * one somebody else had already made. */
         try {
             $v = lpGetVoucher($id);
-            // Recorded by the person paid: they need no email saying so.
-            if ($v && strcasecmp(trim((string)$v['submitted_by_email']), trim($member['email'])) !== 0) {
-                lpEmailPaid($v, array_sum(array_map('lpRowTotal', lpGetExpenses($id))));
-            }
+            if ($v) lpEmailPaid($v, array_sum(array_map('lpRowTotal', lpGetExpenses($id))));
         } catch (\Throwable $e) {
             error_log('lp-voucher-view paid notice: ' . $e->getMessage());
         }
