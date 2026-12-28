@@ -290,8 +290,8 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
     /* The invoice's cost to this log is the sum of its days' costs — never the
      * printed total, which covers everyone released that month. Set only
      * when that sum is trustworthy: every day on the invoice was found on it
-     * and has a cost, no name is waiting to be checked, and no adjustment
-     * changes what was paid.
+     * and has a cost, no name is waiting to be checked, no line fits more
+     * than one day, and no adjustment changes what was paid.
      *
      * Kept in step on later reads: a cost that equalled what its days came to
      * before this read was worked out from them, so it follows them. One that
@@ -324,7 +324,7 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
             if (cgSamePersonName($u['name'], (string)$e['member_name'])) { $unresolvedHere = true; break 2; }
         }
     }
-    $canSet = $nowN > 0 && $nowAll && !$missing && !$near && !$adj && !$unresolvedHere;
+    $canSet = $nowN > 0 && $nowAll && !$missing && !$near && !$twice && !$adj && !$unresolvedHere;
 
     if ($canSet && $total === null) {
         $db->prepare("UPDATE lp_rt_invoices SET total_cost=? WHERE id=? AND total_cost IS NULL")
@@ -343,6 +343,8 @@ function lpRtApplyReading(int $id, int $year, array $inv, array $found): array {
             $notes[] = 'Its cost was not worked out until every day on it is found.';
         } elseif ($near) {
             $notes[] = 'Its cost was not worked out until the names below are checked.';
+        } elseif ($twice) {
+            $notes[] = 'Its cost was not worked out: a line on it fits more than one day.';
         }
     }
 
