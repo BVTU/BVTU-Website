@@ -207,6 +207,12 @@ function cgUpdateStatus(int $id, string $status, string $reviewedBy, string $not
     $s->execute($args);
 }
 
+// The note alone. Status, days and who reviewed it are left as they are.
+function cgSaveNotes(int $id, string $notes): void {
+    getDB()->prepare("UPDATE collab_grant_applications SET admin_notes=? WHERE id=?")
+           ->execute([$notes, $id]);
+}
+
 // Sent to applicant when their application is approved
 /**
  * The address we would write to for this application's collaborator.

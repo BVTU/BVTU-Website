@@ -643,6 +643,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['app_id'])
     $apps = cgGetApplications($year);
 }
 
+// ── Internal notes on their own ───────────────────────────────────────────
+// Writes the note and nothing else: approving again just to keep a note would
+// email the applicant again.
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_notes') {
+    csrfCheck();
+    $target = cgGetApplication((int)($_POST['app_id'] ?? 0));
+    if (!$target) {
+        $notice = 'Could not find that application.';
+    } else {
+        cgSaveNotes((int)$target['id'], trim((string)($_POST['admin_notes'] ?? '')));
+        $notice = 'Notes saved on ' . $target['applicant_name'] . "'s application.";
+        $apps = cgGetApplications($year);
+    }
+}
+
 // ── Follow-through: Atrieve and the district invoice ──────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'fulfilment') {
     csrfCheck();
@@ -3019,6 +3034,9 @@ $totalDaysApproved = $personDays['approved'];
                 Internal notes
                 <textarea name="admin_notes" rows="2" placeholder="Only you see these…"><?= htmlspecialchars($app['admin_notes'] ?? '') ?></textarea>
               </label>
+              <div class="app-action-btns" style="margin-top:.5rem;">
+                <button type="submit" name="action" value="save_notes" formnovalidate class="btn btn-edit">Save notes</button>
+              </div>
             </form>
             </div>
             <?php else: ?>
